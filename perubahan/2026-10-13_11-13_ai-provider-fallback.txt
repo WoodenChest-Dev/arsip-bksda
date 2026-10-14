@@ -1,0 +1,20 @@
+Waktu: 2026-10-13 11:13 WIB
+File yang diubah:
+- app/Contracts/Ai/AiProviderAdapter.php
+- app/Models/AiCredential.php
+- app/Exceptions/Ai/AiProviderRequestException.php
+- app/Exceptions/Ai/AiProviderPoolExhaustedException.php
+- app/Exceptions/Ai/AiProviderAdapterNotRegisteredException.php
+- app/Services/Ai/AiProviderAdapterRegistry.php
+- app/Services/Ai/AiProviderPool.php
+- tests/Unit/AiProviderAdapterContractTest.php
+- tests/Feature/AiProviderPoolTest.php
+- perubahan/2026-10-13_11-13_ai-provider-fallback.txt
+Ringkasan Perubahan:
+- Adapter sekarang menerima API key yang sudah didekripsi model hanya selama pemanggilan provider.
+- Pool mengambil kredensial aktif menurut prioritas, lalu ID sebagai urutan stabil.
+- HTTP 403/429 menandai kredensial terkait exhausted secara kondisional, mencatat log tanpa API key, lalu mencoba provider berikutnya.
+- HTTP error lain diteruskan tanpa menandai kredensial habis; adapter yang belum didaftarkan dan pool kosong menghasilkan exception eksplisit.
+- Tidak ada adapter provider nyata atau request eksternal pada tahap ini.
+Alasan:
+- Menyelesaikan Fase 3 Task 3.3 sesuai PRD dan menghindari fallback diam-diam pada kesalahan yang bukan kuota.

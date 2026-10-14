@@ -1,0 +1,12 @@
+Waktu: 14-10-2026 11:51 WIB
+File yang diubah:
+- C:\xampp\php\php.ini
+- perubahan/2026-10-14_11-51_perbaikan-load-web.txt
+Ringkasan Perubahan:
+- Mengaktifkan Zend OPcache untuk PHP dan CLI, yang dipakai oleh server lokal `php artisan serve`.
+- Mempertahankan validasi timestamp file dan pemeriksaan ulang setiap 2 detik agar perubahan kode saat pengembangan tetap terbaca.
+- Me-restart server aplikasi pada 127.0.0.1:8000 agar konfigurasi PHP baru aktif.
+Diagnosis dan verifikasi:
+- Sebelum perbaikan, TTFB berulang terukur sekitar 1,2-7,4 detik di beranda dan 1,5-10,3 detik di halaman login. OPcache belum dimuat; route beranda hanya merender view welcome sederhana, jadi keterlambatan bukan berasal dari query aplikasi atau aset halaman.
+- Setelah OPcache aktif dan server di-warm-up, 6 pengukuran menghasilkan TTFB median 0,432 detik di beranda, 0,430 detik di halaman login, dan 0,270 detik di health check `/up`.
+- Status respons tetap HTTP 200. Tidak ada nilai rahasia `.env` yang dibaca atau diubah.

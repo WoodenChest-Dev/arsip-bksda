@@ -1,0 +1,12 @@
+Waktu: 2026-10-12 23:23 WIB
+File yang diubah:
+- app/Models/User.php
+- app/Providers/Filament/AdminPanelProvider.php
+- app/Filament/Pages/Auth/EditProfile.php
+- database/migrations/2026_10_12_162041_add_avatar_url_to_users_table.php
+- phpunit.xml
+- tests/Feature/ProfileTest.php
+- public/storage (tautan ke storage/app/public)
+- Database XAMPP db_pakrido: menambahkan kolom nullable users.avatar_url melalui migration.
+Ringkasan Perubahan: Menambahkan halaman profil Filament yang memungkinkan pengguna mengubah nama, email, kata sandi, dan avatar. Unggahan hanya menerima JPEG, PNG, atau WebP hingga 2 MB; gambar disimpan pada disk public. Pengguna yang sudah login diizinkan masuk ke panel admin sesuai kebijakan akses pengguna setara dalam PRD. Tes menggunakan SQLite in-memory agar database MySQL proyek tidak tersentuh saat pengujian.
+Alasan: Mengimplementasikan Fase 1.3 yang disetujui pengguna, menghubungkan avatar ke model agar ditampilkan Filament, serta menguji pembatasan akses halaman profil dan URL avatar.

@@ -1,0 +1,15 @@
+Waktu: 2026-10-13 10:14 WIB
+File yang diubah:
+- app/Filament/Resources/AiCredentialResource.php
+- app/Filament/Resources/AiCredentialResource/Pages/ListAiCredentials.php
+- app/Filament/Resources/AiCredentialResource/Pages/CreateAiCredential.php
+- app/Filament/Resources/AiCredentialResource/Pages/EditAiCredential.php
+- tests/Feature/AiCredentialResourceTest.php
+- perubahan/2026-10-13_10-14_crud-kredensial-ai.txt
+Ringkasan Perubahan:
+- Membuat Filament Resource CRUD kredensial AI dengan label Bahasa Indonesia, form provider/prioritas/status, filter, dan aksi hapus.
+- Kolom API key tidak ditampilkan pada tabel maupun terisi di form edit.
+- API key wajib saat membuat; saat edit, kolom kosong mempertahankan key saat ini dan input baru akan dienkripsi melalui model.
+- Menambahkan tes create, edit/pertahankan key, ganti/hapus key, dan akses tamu.
+- Migration database belum dijalankan pada MySQL lokal.
+Alasan: Menyelesaikan Fase 3 Task 3.1 tanpa membocorkan kredensial tersimpan di UI.

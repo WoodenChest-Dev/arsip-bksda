@@ -1,0 +1,11 @@
+Waktu: 14-10-2026 09:03 WIB
+File yang diubah:
+- config/queue.php
+- database/migrations/0001_01_01_000002_create_jobs_table.php
+- database/migrations/2026_10_13_101300_create_arsip_asli_table.php
+- app/Models/ArsipAsli.php
+- app/Jobs/ProcessArchiveExtraction.php
+- tests/Feature/ProcessArchiveExtractionTest.php
+- perubahan/2026-10-14_09-03_queue-pemindaian-arsip.txt
+Ringkasan Perubahan: Menyiapkan antrean database berbahasa Indonesia dan job pemrosesan ekstraksi arsip terenkripsi, memakai retry bertahap, menyimpan hasil sebagai preview, serta menandai arsip gagal setelah semua percobaan habis.
+Alasan: Memenuhi Fase 3.4 untuk memindahkan pemrosesan AI ke background tanpa menyimpan hasil ekstraksi langsung ke data arsip sebelum direview pengguna.

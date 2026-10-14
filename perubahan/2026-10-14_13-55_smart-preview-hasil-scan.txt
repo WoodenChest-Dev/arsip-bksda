@@ -1,0 +1,30 @@
+Waktu: 14-10-2026 13:55 WIB
+File yang diubah:
+- app/Filament/Pages/ReviewArchive.php
+- app/Filament/Pages/UploadArchive.php
+- resources/views/filament/pages/review-archive.blade.php
+- resources/views/filament/pages/upload-archive.blade.php
+- tests/Feature/ReviewArchiveTest.php
+- perubahan/2026-10-14_13-55_smart-preview-hasil-scan.txt
+Ringkasan Perubahan:
+- Menambahkan halaman Livewire/Filament untuk meninjau hasil AI per arsip. Pemilik dapat mengubah Nama, Tanggal, Wilayah, menghapus baris, dan menambah baris manual.
+- Tanggal ditampilkan DD-MM-YYYY dan disimpan dalam format tanggal database.
+- Hasil tinjauan disimpan transaksional ke data_terpilah dengan file_id serta uploader_id milik arsip. Draft AI dihapus setelah penyimpanan agar submit ulang arsip yang sama tidak menggandakan baris.
+- Akses review dibatasi ke uploader melalui policy. ID dan metadata halaman dikunci dari perubahan klien Livewire, dan otorisasi diperiksa kembali saat penyimpanan.
+- Halaman unggah menampilkan 10 arsip terbaru, status pemrosesan, dan tautan tinjauan hanya untuk pemilik arsip yang hasil AI-nya siap.
+- Jika hasil sudah tersimpan atau pemindaian masih berjalan/gagal, halaman tidak menampilkan form penyuntingan.
+Catatan:
+- Fitur ini mencegah pengiriman ulang hasil dari arsip yang sama. Deteksi duplikat antararsip tetap menjadi pekerjaan terpisah pada Fase 4.5.
+- Tes memeriksa akses guest/pemilik, pengeditan dan penambahan data manual, status pending, pencegahan submit ulang, serta visibilitas tautan review.
+
+Tambahan — contoh koreksi untuk Gemini:
+- Saat memproses dokumen baru, sistem menyertakan maksimal tiga hasil AI beserta hasil review manusianya yang terbaru sebagai contoh pola koreksi.
+- Baris manual yang tidak memiliki hasil AI asli tidak digunakan sebagai contoh.
+- Prompt menginstruksikan Gemini untuk memperlakukan isi dokumen dan contoh sebagai data tidak tepercaya, serta tidak menyalin nilai contoh ke dokumen baru.
+- Tes memastikan batas tiga contoh, urutan terbaru, pengabaian baris manual, dan penyertaan contoh pada permintaan Gemini.
+
+Tambahan — pencegahan data ganda lintas arsip (Fase 4.5):
+- Sebelum penyimpanan, Nama, Tanggal, dan Wilayah dibandingkan dengan data arsip lain. Kapitalisasi dan spasi berlebih pada Nama/Wilayah diabaikan.
+- Jika ditemukan kecocokan, halaman menampilkan nomor baris yang perlu diperiksa dan tidak menyimpan sampai pengguna memilih "Tetap Simpan Data".
+- Pengguna tetap dapat menyimpan baris yang dianggap benar meskipun mendapat peringatan. Detail arsip lain tidak ditampilkan.
+- Tes mencakup deteksi lintas arsip yang menormalisasi teks, konfirmasi penyimpanan, serta kasus tanggal yang berbeda.

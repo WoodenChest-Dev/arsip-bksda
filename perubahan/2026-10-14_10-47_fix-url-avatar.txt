@@ -1,0 +1,7 @@
+Waktu: 14-10-2026 10:47 WIB
+File yang diubah:
+- app/Models/User.php
+- tests/Feature/ProfileTest.php
+- perubahan/2026-10-14_10-47_fix-url-avatar.txt
+Ringkasan Perubahan: URL avatar kini dibuat dengan helper asset() dari host aplikasi yang sedang diakses, bukan URL disk publik yang dikunci ke APP_URL.
+Alasan: APP_URL terset ke http://localhost sehingga URL avatar dibuat sebagai http://localhost/storage/... dan menghasilkan 404 saat aplikasi diakses melalui 127.0.0.1:8000. File dan symbolic link public/storage sudah benar; sumber masalah ada pada base URL.

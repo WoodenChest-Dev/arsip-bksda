@@ -1,0 +1,14 @@
+Waktu: 14-10-2026 13:24 WIB
+File yang diubah:
+- app/Filament/Pages/Auth/EditProfile.php
+- tests/Feature/ProfileTest.php
+- perubahan/2026-10-14_13-24_perbaikan-preview-avatar-profil.txt
+Diagnosis:
+- File avatar tersimpan pada public storage dan folder sementara Livewire tidak berisi file tertinggal saat diperiksa.
+- Preview pada komponen FileUpload Filament masih memakai URL public disk yang mengambil host dari APP_URL=http://localhost. Situs saat ini diakses melalui 127.0.0.1:8000, sehingga permintaan preview menuju host yang salah dan indikator loading gambar dapat terus tampil.
+- Perbaikan avatar terdahulu hanya mengubah URL yang dipakai avatar navbar; preview field edit profil masih memakai URL disk default.
+Ringkasan Perubahan:
+- Komponen edit profil sekarang membangun URL preview dengan host request aplikasi yang sedang dibuka.
+- Jika file avatar yang tercatat sudah tidak ada, komponen tidak membentuk URL rusak.
+- Tes regresi memeriksa preview memakai host 127.0.0.1:8000 meskipun URL aplikasi dikonfigurasi localhost, serta memeriksa perilaku file hilang.
+- Tidak menghapus file avatar maupun file sementara.

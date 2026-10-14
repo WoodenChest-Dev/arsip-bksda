@@ -1,0 +1,8 @@
+Waktu: 14-10-2026 10:02 WIB
+File yang diubah:
+- app/Filament/Pages/UploadArchive.php
+- resources/views/filament/pages/upload-archive.blade.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-10-14_10-02_halaman-upload-arsip.txt
+Ringkasan Perubahan: Menambahkan halaman Filament untuk mengunggah PDF/XLS/XLSX, memvalidasi MIME dan ekstensi serta membatasi ukuran 20 MB. Berkas disimpan di disk privat, metadata pencatat uploader dibuat dengan status scan pending, dan error database akan membersihkan berkas lalu diteruskan. Validasi mencakup format tidak didukung, MIME/ekstensi yang tidak cocok, ukuran berlebih, dan pembatasan akses guest.
+Alasan: Memenuhi Fase 4.1 sebagai langkah awal alur upload, dengan pemindaian teks dan AI tetap ditunda ke fase berikutnya.

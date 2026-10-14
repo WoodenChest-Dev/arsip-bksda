@@ -1,0 +1,10 @@
+Waktu: 2026-10-13
+File yang diubah:
+- tests/Feature/LoginRateLimitTest.php
+- Tidak ada perubahan kode aplikasi: AdminPanelProvider menggunakan login() bawaan Filament.
+Ringkasan Perubahan:
+- Tes memastikan pengguna dapat login dengan kredensial benar.
+- Tes memastikan lima percobaan gagal tercatat, percobaan keenam dibatasi, dan notifikasi limit dikirim.
+- Jam tes dibekukan agar jendela 60 detik tidak kedaluwarsa selama tes dijalankan.
+- Tes memakai cache array dan SQLite in-memory dari phpunit.xml; tidak mengubah database MySQL XAMPP.
+Alasan: Memverifikasi alur autentikasi normal dan proteksi brute-force bawaan Filament 3 tanpa mengganti implementasi aplikasi.

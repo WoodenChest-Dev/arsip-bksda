@@ -1,0 +1,24 @@
+Waktu: 2026-10-13 10:13 WIB
+File yang diubah:
+- database/migrations/2026_10_13_101300_create_arsip_asli_table.php
+- database/migrations/2026_10_13_092800_create_kredensial_ai_table.php
+- schema_db.md.md
+- prd.md.md
+- app/Models/User.php
+- app/Models/ArsipAsli.php
+- app/Models/DataTerpilah.php
+- app/Policies/ArsipAsliPolicy.php
+- app/Policies/DataTerpilahPolicy.php
+- tests/Feature/ArchiveOwnershipTest.php
+- perubahan/2026-10-13_10-13_skema-arsip-dan-ownership.txt
+Ringkasan Perubahan:
+- Membuat tabel arsip_asli dan data_terpilah dengan foreign key, status scan, metadata dokumen, tanggal, dan JSON hasil ekstraksi.
+- Menggunakan nama tabel Bahasa Indonesia sesuai Agent.md.md; referensi foreign key tetap mengikuti kolom skema seperti uploader_id dan file_id.
+- Menambahkan model dan relasi User, ArsipAsli, dan DataTerpilah.
+- Mengubah nama tabel kredensial AI yang masih pending menjadi kredensial_ai agar seluruh nama tabel mematuhi aturan Bahasa Indonesia.
+- Menambahkan policy agar semua pengguna terautentikasi dapat melihat/membuat, sedangkan update/delete hanya untuk pemilik.
+- Mengatur penghapusan arsip agar data terpilah terkait ikut terhapus melalui cascade foreign key.
+- Menambahkan composite foreign key agar uploader data terpilah harus sama dengan uploader arsip sumbernya.
+- Menyelaraskan nama tabel dan model pada schema_db.md.md serta Task 2.2 di prd.md.md dengan implementasi Bahasa Indonesia.
+- Migration belum dijalankan pada MySQL lokal; tes menggunakan SQLite in-memory.
+Alasan: Menyelesaikan Fase 2 Task 2.2 dan 2.3 pada PRD dengan mengikuti aturan tabel Bahasa Indonesia dalam Agent.md.md.

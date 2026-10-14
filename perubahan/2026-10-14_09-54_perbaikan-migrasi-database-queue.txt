@@ -1,0 +1,7 @@
+Waktu: 14-10-2026 09:54 WIB
+File yang diubah:
+- database/migrations/0001_01_01_000002_create_jobs_table.php
+- database/migrations/2026_10_14_095400_rename_queue_tables_to_indonesian.php
+- perubahan/2026-10-14_09-54_perbaikan-migrasi-database-queue.txt
+Ringkasan Perubahan: Mengembalikan migration queue awal ke nama standar Laravel dan menambahkan migration maju untuk mengganti nama jobs, job_batches, dan failed_jobs menjadi antrean_pekerjaan, kelompok_pekerjaan, dan pekerjaan_gagal tanpa menghapus isinya. Migration akan berhenti dengan error jika kondisi tabel ambigu. Migration AI, arsip, dan queue berhasil dijalankan pada DB lokal; smoke test berhasil mengirim job terenkripsi ke antrean dan membersihkan job uji.
+Alasan: Menyelaraskan konfigurasi antrean dengan skema database lokal sekaligus menjaga data yang sudah ada dan memastikan instalasi baru tetap dapat dimigrasikan serta di-rollback secara benar.

@@ -1,0 +1,6 @@
+Fase 2 - Task 2.1: tabel kredensial AI
+
+- Menambahkan migration tabel kredensial_ai sesuai Agent.md.md.
+- Menambahkan model AiCredential dengan enkripsi/dekripsi api_key menggunakan Crypt::encryptString() dan Crypt::decryptString().
+- Menambahkan tes untuk memastikan nilai yang tersimpan berupa ciphertext dan model mengembalikan nilai yang bisa digunakan.
+- Migration belum dijalankan pada MySQL lokal. Tes memakai SQLite in-memory.

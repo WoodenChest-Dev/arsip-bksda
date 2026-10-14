@@ -1,0 +1,31 @@
+Waktu: 14-10-2026 19:18 WIB
+
+Implementasi Fase 5 yang selesai pada tahap ini:
+- Menambahkan halaman Arsip Original dengan pencarian nama berkas, filter status/pengunggah/rentang tanggal, jumlah data terpilah, dan unduh berkas privat.
+- Menambahkan halaman Data Terpilah dengan pencarian nama/wilayah, filter rentang tanggal dan pengunggah, serta pilihan baris untuk ekspor.
+- Menambahkan bulk action Export to Excel untuk mengunduh baris yang dipilih dalam format XLSX, termasuk nama, tanggal, wilayah, berkas sumber, dan pengunggah.
+- Data diekspor sebagai teks eksplisit untuk mencegah nilai pengguna ditafsirkan sebagai formula spreadsheet. Berkas dibuat sebagai file sementara dan dihapus setelah respons unduhan dikirim.
+- PDF dan watermark ditunda sesuai pilihan pengguna.
+
+Validasi yang dilakukan: tes akses, tabel arsip, unduh file privat, bulk export XLSX dan filter; seluruh test suite dan Pint dijalankan setelah implementasi.
+
+Perbaikan unggah XLS:
+- Batas validasi upload sementara Livewire diselaraskan dengan batas form arsip, yaitu 20 MB (sebelumnya Livewire memakai default 12 MB). Ini mencegah upload mencapai 100% lalu gagal sebelum aksi penyimpanan berjalan.
+- Aksi form diubah dari nama `upload` ke `saveArchive` agar tidak memakai nama API upload internal Livewire.
+- Tes memastikan aturan upload sementara sesuai dengan batas form dan alur simpan memakai aksi yang baru.
+
+Perbaikan validasi berkas XLS lama:
+- Pemeriksaan MIME yang menolak XLS karena variasi deteksi Windows/PHP dihapus. Validasi sekarang memeriksa ekstensi dan tipe isi workbook menggunakan PhpSpreadsheet (`IOFactory::identify`); PDF diperiksa dengan signature `%PDF-`.
+- FileUpload memberi filter pilihan berkas `.pdf`, `.xls`, dan `.xlsx`, sementara server tetap memvalidasi isi sesungguhnya agar file palsu/rusak ditolak.
+- MIME yang tersimpan tetap dikanonisasi berdasarkan ekstensi yang sudah lolos pemeriksaan isi untuk konsistensi extractor.
+- Berkas pengguna `LAPORAN 2021 KEBAWAH.xls` terdeteksi lokal sebagai `application/vnd.ms-excel` dan reader `Xls`; byte berkas yang sama berhasil disubmit melalui komponen Livewire dalam tes terisolasi dengan queue dipalsukan.
+
+Verifikasi perbaikan validasi konten: berkas XLS yang diberikan lolos upload komponen Livewire dalam tes terisolasi; 63 tes dan 265 assertions lulus, termasuk PDF, XLS/XLSX valid, file palsu, batas 20 MB, dan tes ekstraksi. Pint lulus.
+
+Penyesuaian struktur Data Terpilah mengikuti workbook register arsip:
+- Menambahkan kolom NO URUT, NOMOR ARSIP, KODE, INDEX, JENIS / SERIES ARSIP, TK PERKEMBANGAN, KURUN WAKTU, JUMLAH, SATUAN, KONDISI, BOX, dan KETERANGAN NASIB AKHIR.
+- Nomor arsip dan kode, serta jumlah dan satuan, tetap disimpan pada kolom terpisah dan dikelompokkan berdampingan di tabel.
+- Form tinjau, skema ekstraksi AI, tabel, filter pencarian, dan ekspor XLSX disesuaikan. Kolom generik lama tetap dipertahankan agar data historis tidak hilang.
+- Migrasi penambahan kolom diterapkan ke database aplikasi tanpa menghapus data.
+
+Verifikasi skema register: 63 tes dan 279 assertions lulus; Pint lulus.

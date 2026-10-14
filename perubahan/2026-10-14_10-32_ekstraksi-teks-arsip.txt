@@ -1,0 +1,15 @@
+Waktu: 14-10-2026 10:32 WIB
+File yang diubah:
+- composer.json
+- composer.lock
+- C:\xampp\php\php.ini
+- app/Filament/Pages/UploadArchive.php
+- app/Jobs/ExtractArchiveText.php
+- app/Models/ArsipAsli.php
+- app/Services/Archives/ArchiveTextExtractor.php
+- database/migrations/2026_10_14_101000_add_encrypted_raw_text_to_arsip_asli.php
+- tests/Feature/ArchiveTextExtractionTest.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-10-14_10-32_ekstraksi-teks-arsip.txt
+Ringkasan Perubahan: Menambahkan ekstraksi teks PDF dengan Smalot PDFParser dan XLS/XLSX dengan PhpSpreadsheet, menjalankannya sebagai job terenkripsi pada queue file-extraction, serta menyimpan teks mentah melalui cast terenkripsi di kolom database baru. Halaman upload kini mengantrekan ekstraksi; queue listener pada skrip dev mendengarkan file-extraction, ai-processing, dan default. Tidak ada batas sel yang dipaksakan; UI menyarankan sekitar 250.000 sel untuk waktu proses yang lebih baik, dengan batas utama unggahan tetap 20 MB. Mengaktifkan ekstensi GD di PHP XAMPP untuk kebutuhan PhpSpreadsheet. Migration kolom teks mentah diterapkan ke DB lokal. Verifikasi akhir: 38 tes/155 assertions lulus; Composer valid; Pint lulus; dispatch database queue terenkripsi terverifikasi.
+Alasan: Memenuhi Fase 4.2 (ekstraksi teks mentah sebagai tingkat pertama) dan menjaga teks arsip serta payload queue tidak tersimpan terbuka.

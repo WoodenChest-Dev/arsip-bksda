@@ -1,0 +1,14 @@
+Waktu: 2026-10-13 11:14 WIB
+File yang diubah:
+- app/Contracts/Ai/AiProviderAdapter.php
+- app/DataTransferObjects/Ai/AiExtractionRequest.php
+- app/DataTransferObjects/Ai/AiExtractionResult.php
+- tests/Unit/AiProviderAdapterContractTest.php
+- perubahan/2026-10-13_11-14_struktur-ai-adapter.txt
+Ringkasan Perubahan:
+- Menentukan kontrak adapter AI dengan input AiExtractionRequest dan output AiExtractionResult.
+- Menstandarkan setiap record menjadi nama, tanggal ISO YYYY-MM-DD, wilayah, serta raw_json untuk data tambahan.
+- Menolak teks kosong dan bentuk hasil provider yang tidak sesuai format standar.
+- Belum menambahkan pemanggilan HTTP/provider atau fallback; itu berada di task berikutnya.
+Alasan:
+- Menyelesaikan Fase 3 Task 3.2 sesuai PRD dengan satu kontrak agar adapter Gemini/Groq nanti dapat dipertukarkan tanpa mengubah alur aplikasi.

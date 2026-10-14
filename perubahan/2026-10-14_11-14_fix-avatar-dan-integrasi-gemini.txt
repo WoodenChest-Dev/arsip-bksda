@@ -1,0 +1,24 @@
+Waktu: 14-10-2026 11:14 WIB
+File yang diubah:
+- .env.example
+- app/Filament/Resources/AiCredentialResource.php
+- app/Jobs/ExtractArchiveText.php
+- app/Jobs/ProcessArchiveExtraction.php
+- app/Models/User.php
+- app/Providers/AppServiceProvider.php
+- app/Services/Ai/GeminiAiProviderAdapter.php
+- config/services.php
+- resources/views/filament/pages/upload-archive.blade.php
+- tests/Feature/ArchiveTextExtractionTest.php
+- tests/Feature/GeminiAiProviderAdapterTest.php
+- tests/Feature/ProcessArchiveExtractionTest.php
+- tests/Feature/ProfileTest.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-10-14_11-14_fix-avatar-dan-integrasi-gemini.txt
+Ringkasan Perubahan:
+- URL avatar dibuat memakai host aplikasi yang sedang diakses. Sebelumnya URL disk publik memakai APP_URL=http://localhost, sehingga avatar tidak ditemukan saat aplikasi dibuka melalui 127.0.0.1:8000.
+- Menambahkan adapter Gemini generateContent dengan keluaran JSON terstruktur, validasi bentuk data dan tanggal, serta error provider yang tidak membocorkan isi respons.
+- Job ekstraksi teks kini menyimpan teks mentah secara terenkripsi lalu mengantrekan pemrosesan AI berdasarkan ID arsip. Job AI membaca teks dari kolom terenkripsi; teks tidak lagi disalin ke payload job.
+- Adapter tersedia untuk nama provider Gemini dan nama lama Gemini 1.5 Flash. Model default gemini-2.5-flash dapat diubah melalui GEMINI_MODEL. API key tetap dikelola dari halaman Kredensial AI dan tersimpan terenkripsi.
+- Halaman unggah memberi tahu bahwa teks hasil ekstraksi akan dikirim ke provider AI eksternal.
+- Tes provider menggunakan HTTP fake; tidak ada panggilan API Gemini sungguhan dalam pengujian.
