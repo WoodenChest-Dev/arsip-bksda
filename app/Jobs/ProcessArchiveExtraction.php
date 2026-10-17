@@ -6,6 +6,8 @@ use App\DataTransferObjects\Ai\AiExtractionRequest;
 use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
 use App\Services\Ai\AiProviderPool;
+use App\Services\Archives\ArchiveRegisterImporter;
+use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -29,9 +31,20 @@ class ProcessArchiveExtraction implements ShouldBeEncrypted, ShouldQueue
         $this->onQueue('ai-processing');
     }
 
-    public function handle(AiProviderPool $providerPool): void
-    {
+    public function handle(
+        AiProviderPool $providerPool,
+        ArchiveRegisterSpreadsheetReader $spreadsheetReader,
+        ArchiveRegisterImporter $spreadsheetImporter,
+    ): void {
         $archive = ArsipAsli::query()->findOrFail($this->archiveId);
+        $spreadsheetRecords = $spreadsheetReader->read($archive);
+
+        if ($spreadsheetRecords !== null) {
+            $spreadsheetImporter->import($archive, $spreadsheetRecords);
+
+            return;
+        }
+
         $examples = DataTerpilah::query()
             ->whereNotNull('raw_json')
             ->orderByDesc('id')

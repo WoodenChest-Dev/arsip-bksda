@@ -9,14 +9,20 @@ use App\Exceptions\Ai\AiProviderPoolExhaustedException;
 use App\Jobs\ProcessArchiveExtraction;
 use App\Models\AiCredential;
 use App\Models\ArsipAsli;
+use App\Models\User;
 use App\Services\Ai\AiProviderAdapterRegistry;
 use App\Services\Ai\AiProviderPool;
+use App\Services\Archives\ArchiveRegisterImporter;
+use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
 use Closure;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xls;
 use Tests\TestCase;
 
 class ProcessArchiveExtractionTest extends TestCase
@@ -67,7 +73,11 @@ class ProcessArchiveExtractionTest extends TestCase
         ));
 
         (new ProcessArchiveExtraction($archive->id))
-            ->handle(new AiProviderPool($registry));
+            ->handle(
+                new AiProviderPool($registry),
+                app(ArchiveRegisterSpreadsheetReader::class),
+                app(ArchiveRegisterImporter::class),
+            );
 
         $archive->refresh();
 
@@ -79,6 +89,54 @@ class ProcessArchiveExtractionTest extends TestCase
         $this->assertSame('Isi dokumen', $archive->hasil_pemindaian[0]['raw_json']['teks']);
         $this->assertSame('active', $credential->fresh()->status);
         $this->assertDatabaseCount('data_terpilah', 0);
+    }
+
+    public function test_it_imports_archive_register_spreadsheets_locally_without_calling_ai(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->makeDirectory('arsip');
+        $path = Storage::disk('local')->path('arsip/register.xls');
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['NO URUT', 'NOMOR ARSIP', null, null, 'INDEX', 'JENIS / SERIES ARSIP', 'TK PERKEMBANGAN', 'KURUN WAKTU', 'JUMLAH', null, 'KONDISI', 'BOX', 'KETERANGAN NASIB AKHIR'],
+        ], null, 'B3');
+        $sheet->fromArray([
+            ['1', '2', null, null, '4', '5', '6', '7', '8', null, '9', '10', '11'],
+            ['1', '0211', null, 'BKSDA DKI/2026', 'Perencanaan Tahunan', 'Laporan', 'Asli', '2021', '1', 'Berkas', 'Baik', 'Box A', 'MUSNAH'],
+            ['2', '0212', null, 'BKSDA DKI/2026', 'Perencanaan Bulanan', 'Laporan', 'Salinan', '2020', '2', 'Jilid', 'Baik', 'Box B', 'TETAP'],
+        ], null, 'B4');
+        (new Xls($spreadsheet))->save($path);
+        $spreadsheet->disconnectWorksheets();
+
+        $archive = $this->createArchive();
+        $archive->update([
+            'file_name_original' => 'register.xls',
+            'file_path' => 'arsip/register.xls',
+        ]);
+
+        (new ProcessArchiveExtraction($archive->id))
+            ->handle(
+                app(AiProviderPool::class),
+                app(ArchiveRegisterSpreadsheetReader::class),
+                app(ArchiveRegisterImporter::class),
+            );
+
+        $archive->refresh();
+
+        $this->assertSame('success', $archive->scan_status);
+        $this->assertDatabaseCount('data_terpilah', 2);
+        $this->assertDatabaseHas('data_terpilah', [
+            'file_id' => $archive->id,
+            'no_urut' => 1,
+            'nomor_arsip' => '0211',
+            'kode_arsip' => 'BKSDA DKI/2026',
+            'indeks' => 'Perencanaan Tahunan',
+            'jumlah' => '1',
+            'satuan' => 'Berkas',
+            'kondisi' => 'Baik',
+            'keterangan_nasib_akhir' => 'MUSNAH',
+        ]);
     }
 
     public function test_it_processes_encrypted_archive_text_through_the_registered_gemini_adapter(): void
@@ -100,7 +158,11 @@ class ProcessArchiveExtractionTest extends TestCase
         ]);
 
         (new ProcessArchiveExtraction($archive->id))
-            ->handle(app(AiProviderPool::class));
+            ->handle(
+                app(AiProviderPool::class),
+                app(ArchiveRegisterSpreadsheetReader::class),
+                app(ArchiveRegisterImporter::class),
+            );
 
         $archive->refresh();
 
@@ -147,7 +209,11 @@ class ProcessArchiveExtractionTest extends TestCase
         ]);
 
         (new ProcessArchiveExtraction($archive->id))
-            ->handle(app(AiProviderPool::class));
+            ->handle(
+                app(AiProviderPool::class),
+                app(ArchiveRegisterSpreadsheetReader::class),
+                app(ArchiveRegisterImporter::class),
+            );
 
         Http::assertSent(function (Request $request): bool {
             $prompt = $request['contents'][0]['parts'][0]['text'];
@@ -173,9 +239,9 @@ class ProcessArchiveExtractionTest extends TestCase
         $this->assertSame('failed', $archive->fresh()->scan_status);
     }
 
-    private function createArchive(?\App\Models\User $uploader = null): ArsipAsli
+    private function createArchive(?User $uploader = null): ArsipAsli
     {
-        $uploader ??= \App\Models\User::factory()->create();
+        $uploader ??= User::factory()->create();
 
         return ArsipAsli::create([
             'uploader_id' => $uploader->id,
@@ -191,8 +257,7 @@ class ProcessArchiveExtractionTest extends TestCase
         string $providerName = 'Provider Uji',
         string $apiKey = 'key-uji',
         int $priority = 1,
-    ): AiCredential
-    {
+    ): AiCredential {
         return AiCredential::create([
             'provider_name' => $providerName,
             'api_key' => $apiKey,

@@ -143,7 +143,7 @@ class GeminiAiProviderAdapterTest extends TestCase
 
         Http::assertSent(function (Request $request): bool {
             return $request->hasHeader('x-goog-api-key', 'gemini-test-key')
-                && $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
+                && $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'
                 && $request['generationConfig']['responseMimeType'] === 'application/json'
                 && str_contains($request['contents'][0]['parts'][0]['text'], 'Nama hasil koreksi')
                 && ! str_contains(json_encode($request->data()), 'gemini-test-key');

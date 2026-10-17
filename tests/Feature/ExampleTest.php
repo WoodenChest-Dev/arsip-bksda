@@ -16,6 +16,7 @@ class ExampleTest extends TestCase
             ->assertRedirect('/admin/login');
 
         $this->get('/admin/login')
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('ARSIP-BKSDA');
     }
 }

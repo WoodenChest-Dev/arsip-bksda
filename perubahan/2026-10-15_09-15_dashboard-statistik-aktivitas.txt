@@ -1,0 +1,10 @@
+Waktu: 15-10-2026 09:15 WIB
+File yang diubah:
+- app/Filament/Widgets/ArchiveStatsOverview.php
+- app/Filament/Widgets/RecentArchivesTable.php
+- app/Providers/Filament/AdminPanelProvider.php
+- tests/Feature/DashboardTest.php
+- perubahan/2026-10-15_09-15_dashboard-statistik-aktivitas.txt
+Ringkasan Perubahan: Memulai Fase 6 Task 6.1 dengan menambahkan kartu statistik arsip original, data terpilah, arsip yang perlu input manual, dan arsip yang sedang diproses. Dashboard juga menampilkan aktivitas 10 arsip terbaru beserta status, jumlah baris data, pengunggah, tanggal unggah format DD-MM-YYYY, dan tombol unggah arsip baru.
+Alasan: Memudahkan pengguna melihat keadaan arsip dan menuju pekerjaan berikutnya dari dashboard.
+Validasi: Full suite 76 tes / 348 assertions lulus; 4 tes dashboard/widget lulus; Pint lulus.

@@ -6,9 +6,10 @@ use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
 use App\Models\User;
 use App\Services\Archives\SelectedArchiveDataExporter;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class SelectedArchiveDataExporterTest extends TestCase
@@ -42,7 +43,7 @@ class SelectedArchiveDataExporterTest extends TestCase
             'keterangan_nasib_akhir' => 'MUSNAH',
         ]);
         $response = app(SelectedArchiveDataExporter::class)
-            ->downloadExcel(new \Illuminate\Database\Eloquent\Collection([$record]));
+            ->downloadExcel(new Collection([$record]));
         $path = $response->getFile()->getPathname();
 
         try {

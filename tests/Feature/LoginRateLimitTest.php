@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Filament\Notifications\Notification;
 use Filament\Pages\Auth\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
-use Filament\Notifications\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -17,7 +17,7 @@ class LoginRateLimitTest extends TestCase
     public function test_users_can_log_in_with_valid_credentials(): void
     {
         $ip = request()->ip();
-        $key = 'livewire-rate-limiter:' . sha1(Login::class . '|authenticate|' . $ip);
+        $key = 'livewire-rate-limiter:'.sha1(Login::class.'|authenticate|'.$ip);
 
         RateLimiter::clear($key);
 
@@ -40,7 +40,7 @@ class LoginRateLimitTest extends TestCase
         $this->travelTo(now());
 
         $ip = request()->ip();
-        $key = 'livewire-rate-limiter:' . sha1(Login::class . '|authenticate|' . $ip);
+        $key = 'livewire-rate-limiter:'.sha1(Login::class.'|authenticate|'.$ip);
 
         RateLimiter::clear($key);
 

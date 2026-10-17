@@ -9,8 +9,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Livewire;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Livewire;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xls;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class UploadArchiveTest extends TestCase
@@ -28,12 +31,15 @@ class UploadArchiveTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get('/admin/upload-archive')
             ->assertOk()
+            ->assertSee('ARSIP-BKSDA')
             ->assertSee('Unggah Arsip')
-            ->assertSee('provider AI eksternal yang aktif (Gemini)')
-            ->assertSee('maksimum 20 MB');
+            ->assertSee('tanpa pemindaian AI')
+            ->assertSee('Data sudah rapi dan terstruktur')
+            ->assertSee('maksimum 20 MB')
+            ->assertSee('sm:flex-row', false);
     }
 
-    public function test_valid_pdf_is_saved_privately_with_pending_scan_status(): void
+    public function test_unstructured_pdf_is_saved_privately_for_manual_entry_without_queueing_ai(): void
     {
         Storage::fake('local');
         Queue::fake();
@@ -54,11 +60,16 @@ class UploadArchiveTest extends TestCase
         $this->assertSame($user->id, $archive->uploader_id);
         $this->assertSame('laporan.pdf', $archive->file_name_original);
         $this->assertSame('application/pdf', $archive->mime_type);
-        $this->assertSame('pending', $archive->scan_status);
+        $this->assertSame('success', $archive->scan_status);
         $this->assertSame(128, $archive->file_size_kb);
         Storage::disk('local')->assertExists($archive->file_path);
         $this->assertStringStartsWith('arsip/', $archive->file_path);
-        Queue::assertPushedOn('file-extraction', \App\Jobs\ExtractArchiveText::class);
+        Queue::assertNothingPushed();
+
+        $this->actingAs($user)
+            ->get('/admin/upload-archive')
+            ->assertOk()
+            ->assertSee('Tambah data manual');
     }
 
     public function test_legacy_and_modern_excel_files_are_accepted(): void
@@ -85,6 +96,8 @@ class UploadArchiveTest extends TestCase
             ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
             ArsipAsli::query()->orderBy('id')->pluck('mime_type')->all(),
         );
+        $this->assertSame(['success', 'success'], ArsipAsli::query()->orderBy('id')->pluck('scan_status')->all());
+        Queue::assertNothingPushed();
     }
 
     public function test_valid_xls_workbook_is_accepted_without_relying_on_the_detected_mime_type(): void
@@ -104,7 +117,80 @@ class UploadArchiveTest extends TestCase
 
         $this->assertSame('application/vnd.ms-excel', $archive->mime_type);
         Storage::disk('local')->assertExists($archive->file_path);
-        Queue::assertPushedOn('file-extraction', \App\Jobs\ExtractArchiveText::class);
+        $this->assertSame('success', $archive->scan_status);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_structured_register_spreadsheet_is_imported_immediately_without_queueing(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        $user = User::factory()->create();
+        $file = $this->createArchiveRegisterUpload('register.xls');
+
+        Livewire::actingAs($user)
+            ->test(UploadArchive::class)
+            ->set('data.file', $file)
+            ->set('data.structured_data', true)
+            ->call('saveArchive')
+            ->assertHasNoErrors();
+
+        $archive = ArsipAsli::query()->sole();
+
+        $this->assertSame('success', $archive->scan_status);
+        $this->assertSame($user->id, $archive->uploader_id);
+        $this->assertDatabaseHas('data_terpilah', [
+            'file_id' => $archive->id,
+            'uploader_id' => $user->id,
+            'no_urut' => 1,
+            'nomor_arsip' => '0211',
+            'kode_arsip' => 'BKSDA DKI/2026',
+            'indeks' => 'Perencanaan Tahunan',
+            'jumlah' => '2',
+            'satuan' => 'Berkas',
+            'keterangan_nasib_akhir' => 'TETAP',
+        ]);
+        $this->assertDatabaseCount('data_terpilah', 1);
+        Storage::disk('local')->assertExists($archive->file_path);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_structured_import_rejects_workbooks_without_register_columns(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        $user = User::factory()->create();
+        $file = $this->createSpreadsheetUpload('data.xls');
+
+        Livewire::actingAs($user)
+            ->test(UploadArchive::class)
+            ->set('data.file', $file)
+            ->set('data.structured_data', true)
+            ->call('saveArchive')
+            ->assertHasErrors(['data.file']);
+
+        $this->assertDatabaseCount('arsip_asli', 0);
+        $this->assertDatabaseCount('data_terpilah', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles('arsip'));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_structured_import_cannot_be_selected_for_pdf_files(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        $user = User::factory()->create();
+        $file = UploadedFile::fake()->createWithContent('laporan.pdf', '%PDF-'.str_repeat('x', 128));
+
+        Livewire::actingAs($user)
+            ->test(UploadArchive::class)
+            ->set('data.file', $file)
+            ->set('data.structured_data', true)
+            ->call('saveArchive')
+            ->assertHasErrors(['data.file']);
+
+        $this->assertDatabaseCount('arsip_asli', 0);
+        Queue::assertNothingPushed();
     }
 
     public function test_upload_rejects_unsupported_or_mismatched_file_types(): void
@@ -166,14 +252,14 @@ class UploadArchiveTest extends TestCase
             throw new \RuntimeException('Tidak dapat membuat file spreadsheet untuk pengujian.');
         }
 
-        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
+        $spreadsheet = new Spreadsheet;
 
         try {
             $spreadsheet->getActiveSheet()->setCellValue('A1', 'Data uji');
 
             $writer = match (mb_strtolower(pathinfo($filename, PATHINFO_EXTENSION))) {
-                'xls' => new \PhpOffice\PhpSpreadsheet\Writer\Xls($spreadsheet),
-                'xlsx' => new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet),
+                'xls' => new Xls($spreadsheet),
+                'xlsx' => new Xlsx($spreadsheet),
                 default => throw new \InvalidArgumentException('Ekstensi spreadsheet pengujian tidak didukung.'),
             };
             $writer->save($path);
@@ -181,6 +267,46 @@ class UploadArchiveTest extends TestCase
 
             if (! \is_string($contents)) {
                 throw new \RuntimeException('Tidak dapat membaca spreadsheet hasil pengujian.');
+            }
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+
+        return UploadedFile::fake()->createWithContent($filename, $contents);
+    }
+
+    private function createArchiveRegisterUpload(string $filename): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'parido-test-register-');
+
+        if (! \is_string($path)) {
+            throw new \RuntimeException('Tidak dapat membuat file register untuk pengujian.');
+        }
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['NO URUT', 'NOMOR ARSIP', null, null, 'INDEX', 'JENIS / SERIES ARSIP', 'TK PERKEMBANGAN', 'KURUN WAKTU', 'JUMLAH', null, 'KONDISI', 'BOX', 'KETERANGAN NASIB AKHIR'],
+        ], null, 'B3');
+        $sheet->fromArray([
+            ['1', '0211', null, 'BKSDA DKI/2026', 'Perencanaan Tahunan', 'Laporan', 'Asli', '2021', '2', 'Berkas', 'Baik', 'Box A', 'TETAP'],
+        ], null, 'B5');
+
+        try {
+            $writer = match (mb_strtolower(pathinfo($filename, PATHINFO_EXTENSION))) {
+                'xls' => new Xls($spreadsheet),
+                'xlsx' => new Xlsx($spreadsheet),
+                default => throw new \InvalidArgumentException('Ekstensi register pengujian tidak didukung.'),
+            };
+            $writer->save($path);
+            $contents = file_get_contents($path);
+
+            if (! \is_string($contents)) {
+                throw new \RuntimeException('Tidak dapat membaca register hasil pengujian.');
             }
         } finally {
             $spreadsheet->disconnectWorksheets();

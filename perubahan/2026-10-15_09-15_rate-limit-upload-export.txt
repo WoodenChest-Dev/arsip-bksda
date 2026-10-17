@@ -1,0 +1,12 @@
+Waktu: 15-10-2026 09:15 WIB
+File yang diubah:
+- app/Services/Archives/ArchiveActionRateLimiter.php
+- app/Filament/Pages/UploadArchive.php
+- app/Filament/Resources/DataTerpilahResource.php
+- tests/Feature/ArchiveActionRateLimiterTest.php
+- tests/Feature/UploadArchiveTest.php
+- tests/Feature/ArchiveManagementResourceTest.php
+- perubahan/2026-10-15_09-15_rate-limit-upload-export.txt
+Ringkasan Perubahan: Menambahkan rate limit terpisah untuk aksi simpan unggahan dan ekspor Excel, maksimum 10 aksi per detik per pengguna terautentikasi atau alamat IP. Permintaan berikutnya menerima HTTP 429 dengan pesan dan waktu tunggu. Aksi unggah dan ekspor yang berhasil tetap menggunakan alur lama.
+Alasan: Menyelesaikan Fase 6 Task 6.2 untuk membatasi request berat tanpa memasang throttle pada seluruh request Livewire yang dapat mengganggu pemakaian panel.
+Validasi: Full suite 79 tes / 357 assertions lulus; tes terfokus unggah/ekspor/rate limit lulus; Pint lulus.

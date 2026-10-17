@@ -5,8 +5,8 @@ namespace Tests\Feature;
 use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ArchiveOwnershipTest extends TestCase

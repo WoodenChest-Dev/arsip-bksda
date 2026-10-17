@@ -2,19 +2,22 @@
 
 namespace App\Filament\Pages;
 
-use App\Jobs\ExtractArchiveText;
 use App\Models\ArsipAsli;
 use App\Rules\ValidArchiveFile;
+use App\Services\Archives\ArchiveActionRateLimiter;
+use App\Services\Archives\ArchiveRegisterImporter;
+use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
 
@@ -64,13 +67,24 @@ class UploadArchive extends Page implements HasForms
                     ->directory('arsip')
                     ->storeFiles(false)
                     ->helperText('Format PDF, XLS, atau XLSX; ukuran maksimum 20 MB. Spreadsheet hingga sekitar 250.000 sel biasanya lebih cepat diproses.'),
+                Checkbox::make('structured_data')
+                    ->label('Data sudah rapi dan terstruktur')
+                    ->default(false)
+                    ->helperText('Centang hanya untuk XLS/XLSX dengan kolom register arsip yang sudah rapi. Sistem akan membaca dan menyimpan baris ke Data Terpilah langsung saat unggah. Jika tidak dicentang, berkas disimpan saja agar datanya dapat Anda masukkan secara manual.'),
             ])
             ->statePath('data');
     }
 
-    public function saveArchive(): void
-    {
-        $file = $this->form->getState()['file'] ?? null;
+    public function saveArchive(
+        ArchiveActionRateLimiter $rateLimiter,
+        ArchiveRegisterSpreadsheetReader $spreadsheetReader,
+        ArchiveRegisterImporter $spreadsheetImporter,
+    ): void {
+        $rateLimiter->ensureAllowed('upload');
+
+        $formState = $this->form->getState();
+        $file = $formState['file'] ?? null;
+        $isStructured = (bool) ($formState['structured_data'] ?? false);
 
         if (! $file instanceof TemporaryUploadedFile) {
             throw new \RuntimeException('Berkas arsip tidak tersedia untuk disimpan.');
@@ -78,6 +92,13 @@ class UploadArchive extends Page implements HasForms
 
         $originalName = mb_strcut($file->getClientOriginalName(), 0, 255, 'UTF-8');
         $extension = mb_strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+
+        if ($isStructured && ! \in_array($extension, ['xls', 'xlsx'], true)) {
+            throw ValidationException::withMessages([
+                'data.file' => 'Impor langsung hanya tersedia untuk spreadsheet XLS atau XLSX.',
+            ]);
+        }
+
         $mimeType = match ($extension) {
             'pdf' => 'application/pdf',
             'xls' => 'application/vnd.ms-excel',
@@ -92,6 +113,7 @@ class UploadArchive extends Page implements HasForms
         }
 
         $archive = null;
+        $importedCount = null;
 
         try {
             $archive = DB::transaction(fn (): ArsipAsli => ArsipAsli::create([
@@ -100,10 +122,26 @@ class UploadArchive extends Page implements HasForms
                 'file_path' => $path,
                 'mime_type' => $mimeType,
                 'file_size_kb' => $fileSizeKb,
-                'scan_status' => 'pending',
+                'scan_status' => 'success',
             ]));
 
-            ExtractArchiveText::dispatch($archive->id);
+            if ($isStructured) {
+                $records = $spreadsheetReader->read($archive);
+
+                if ($records === null) {
+                    throw ValidationException::withMessages([
+                        'data.file' => 'Kolom spreadsheet tidak sesuai format register arsip yang didukung.',
+                    ]);
+                }
+
+                if ($records === []) {
+                    throw ValidationException::withMessages([
+                        'data.file' => 'Spreadsheet register tidak berisi baris data untuk disimpan.',
+                    ]);
+                }
+
+                $importedCount = $spreadsheetImporter->import($archive, $records);
+            }
         } catch (Throwable $exception) {
             $archive?->delete();
             Storage::disk('local')->delete($path);
@@ -113,10 +151,16 @@ class UploadArchive extends Page implements HasForms
 
         $this->form->fill();
 
-        Notification::make()
-            ->title('Arsip berhasil diunggah')
-            ->success()
-            ->send();
+        $notification = Notification::make()
+            ->title($isStructured ? 'Data spreadsheet berhasil disimpan' : 'Arsip berhasil diunggah');
+
+        if ($importedCount !== null) {
+            $notification->body(number_format($importedCount, 0, ',', '.').' baris langsung masuk ke Data Terpilah.');
+        } else {
+            $notification->body('Berkas disimpan tanpa pemindaian AI. Buka Data Terpilah lalu pilih “Tambah data manual” untuk memasukkan datanya.');
+        }
+
+        $notification->success()->send();
     }
 
     /**

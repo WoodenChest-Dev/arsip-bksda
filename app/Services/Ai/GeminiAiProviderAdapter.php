@@ -43,12 +43,12 @@ class GeminiAiProviderAdapter implements AiProviderAdapter
                 'contents' => [[
                     'role' => 'user',
                     'parts' => [[
-                        'text' => "Ekstrak setiap baris arsip yang relevan dari teks berikut ke dalam fields "
-                            .json_encode($fields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE).". "
-                            ."Simpan nomor arsip dan kodenya sebagai dua nilai terpisah, serta jumlah dan "
-                            ."satuannya sebagai dua nilai terpisah. Pertahankan format nilai seperti sumber; "
-                            ."gunakan string kosong untuk nilai yang tidak ditemukan dan records kosong jika "
-                            ."tidak ada data."
+                        'text' => 'Ekstrak setiap baris arsip yang relevan dari teks berikut ke dalam fields '
+                            .json_encode($fields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE).'. '
+                            .'Simpan nomor arsip dan kodenya sebagai dua nilai terpisah, serta jumlah dan '
+                            .'satuannya sebagai dua nilai terpisah. Pertahankan format nilai seperti sumber; '
+                            .'gunakan string kosong untuk nilai yang tidak ditemukan dan records kosong jika '
+                            .'tidak ada data.'
                             .$this->formatExamples($request->examples)
                             ."\n\nTeks dokumen:\n".$request->text,
                     ]],

@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Filament\Pages\ReviewArchive;
 use App\Filament\Pages\UploadArchive;
 use App\Models\ArsipAsli;
-use App\Models\DataTerpilah;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;

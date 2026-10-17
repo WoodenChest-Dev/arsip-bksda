@@ -29,3 +29,24 @@ Penyesuaian struktur Data Terpilah mengikuti workbook register arsip:
 - Migrasi penambahan kolom diterapkan ke database aplikasi tanpa menghapus data.
 
 Verifikasi skema register: 63 tes dan 279 assertions lulus; Pint lulus.
+
+Pemrosesan arsip XLS tertahan:
+- Penyebab awal: worker queue lokal tidak berjalan; setelah dijalankan, MySQL memutus koneksi karena `max_allowed_packet` hanya 1 MB. Batas aktif dinaikkan ke 64 MB dan dicatat di konfigurasi XAMPP.
+- Ekstraksi teks berhasil, tetapi Gemini mengembalikan HTTP 429. Groq adapter terdaftar dan diuji; permintaan arsip penuh ditolak HTTP 400 karena isi XLS sekitar 2,74 juta karakter.
+- Karena XLS ini memakai struktur register yang eksplisit, `ProcessArchiveExtraction` sekarang memetakan kolom workbook langsung secara lokal ke Data Terpilah tanpa mengirim isi ke AI.
+- Job arsip berhasil diselesaikan; 7.284 baris diimpor, status arsip menjadi success, dan antrean tidak menyisakan job tertunda/gagal.
+
+Verifikasi alur: 67 tes dan 294 assertions lulus; Pint lulus.
+
+Impor langsung saat unggah:
+- Form unggah menambahkan centang "Data sudah rapi dan terstruktur" untuk workbook XLS/XLSX register arsip.
+- Jika dicentang, sistem membaca workbook, menolak struktur yang tidak cocok, lalu menyimpan baris langsung ke Data Terpilah sebelum respons unggah selesai; jalur ini tidak memakai antrean maupun AI.
+- Jika tidak dicentang, alur ekstraksi latar belakang yang sudah ada tetap digunakan.
+- Pembacaan dan penyimpanan register memakai service bersama dan transaksi, dengan insert berkelompok agar aman untuk workbook berisi banyak baris.
+
+Verifikasi alur: 70 tes dan 314 assertions lulus; Pint lulus. Checkbox terlihat di halaman unggah lokal dan tester Cloudflare.
+
+Pencatatan manual tanpa AI:
+- Unggahan tanpa centang terstruktur kini hanya menyimpan berkas privat dan tidak menjalankan ekstraksi AI/queue.
+- Pengunggah dapat membuka Data Terpilah dan memakai aksi "Tambah data manual"; formulir menautkan baris ke arsip sumber miliknya.
+- Impor langsung tetap tersedia hanya untuk XLS/XLSX register yang dikenali, bila checkbox terstruktur dicentang.

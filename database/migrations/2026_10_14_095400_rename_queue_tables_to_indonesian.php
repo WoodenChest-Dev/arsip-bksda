@@ -35,12 +35,12 @@ return new class extends Migration
 
             if ($sourceExists === $destinationExists) {
                 if ($sourceExists) {
-                    throw new \RuntimeException(
+                    throw new RuntimeException(
                         "Tidak dapat mengganti nama tabel queue: tabel sumber [{$source}] dan tujuan [{$destination}] keduanya ada."
                     );
                 }
 
-                throw new \RuntimeException(
+                throw new RuntimeException(
                     "Tidak dapat mengganti nama tabel queue: tabel sumber [{$source}] dan tujuan [{$destination}] tidak ditemukan."
                 );
             }

@@ -89,7 +89,10 @@ class ReviewArchive extends Page implements HasForms
                                     ->label('Kode')
                                     ->maxLength(100),
                             ])
-                            ->columns(2),
+                            ->columns([
+                                'default' => 1,
+                                'md' => 2,
+                            ]),
                         TextInput::make('indeks')
                             ->label('Index')
                             ->maxLength(65535),
@@ -111,7 +114,10 @@ class ReviewArchive extends Page implements HasForms
                                     ->label('Satuan')
                                     ->maxLength(50),
                             ])
-                            ->columns(2),
+                            ->columns([
+                                'default' => 1,
+                                'md' => 2,
+                            ]),
                         TextInput::make('kondisi')
                             ->label('Kondisi')
                             ->maxLength(100),

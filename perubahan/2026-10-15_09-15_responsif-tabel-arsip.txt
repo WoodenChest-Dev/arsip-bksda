@@ -1,0 +1,13 @@
+Waktu: 15-10-2026 09:15 WIB
+File yang diubah:
+- app/Filament/Resources/DataTerpilahResource.php
+- app/Filament/Resources/OriginalArchiveResource.php
+- app/Filament/Pages/ReviewArchive.php
+- app/Filament/Widgets/RecentArchivesTable.php
+- tests/Feature/ArchiveManagementResourceTest.php
+- tests/Feature/DashboardTest.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-10-15_09-15_responsif-tabel-arsip.txt
+Ringkasan Perubahan: Membuat kartu ringkas khusus layar ponsel untuk tabel Data Terpilah dan Arsip Original, sambil menampilkan tabel detail mulai breakpoint md. Informasi arsip tetap tersedia dalam kartu mobile, termasuk nomor/kode, deskripsi, jumlah, kondisi, berkas sumber, status, dan tanggal. Tabel aktivitas dashboard menyembunyikan kolom pengunggah/tanggal pada layar kecil. Formset nomor/kode dan jumlah/satuan pada tinjauan dipadatkan menjadi satu kolom pada ponsel dan dua kolom mulai md.
+Alasan: Menyelesaikan Fase 6 Task 6.3 dengan mengurangi tabel terlalu lebar pada perangkat kecil dan menjaga formulir tetap mudah diisi.
+Validasi: Tes terfokus DashboardTest, UploadArchiveTest, dan ArchiveManagementResourceTest lulus (21 tes, 123 assertions). Seluruh suite lulus (79 tes, 362 assertions). `vendor\bin\pint --test` lulus.
