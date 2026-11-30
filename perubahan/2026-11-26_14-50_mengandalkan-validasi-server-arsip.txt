@@ -1,0 +1,7 @@
+Waktu: 26-11-2026 14:50 WIB
+File yang diubah:
+- app/Filament/Pages/UploadArchive.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_14-50_mengandalkan-validasi-server-arsip.txt
+Ringkasan Perubahan: Menghapus pembatas MIME FilePond pada browser dan mempertahankan petunjuk ekstensi file pada pemilih berkas. Validasi ekstensi, ukuran, dan isi PDF/XLS/XLSX tetap dijalankan di server.
+Alasan: Browser pengguna menolak XLSX berdasarkan MIME sebelum proses unggah, meskipun isi file adalah workbook. Validasi berbasis ekstensi dan pembacaan format di server menghindari perbedaan MIME antarplatform tanpa menerima berkas dengan isi yang tidak valid.

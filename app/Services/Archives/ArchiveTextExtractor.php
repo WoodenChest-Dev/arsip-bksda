@@ -2,9 +2,13 @@
 
 namespace App\Services\Archives;
 
+use App\DataTransferObjects\Archives\ArchiveTextExtractionResult;
 use App\Models\ArsipAsli;
 use DateTimeInterface;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Smalot\PdfParser\Config;
 use Smalot\PdfParser\Parser;
@@ -15,6 +19,11 @@ class ArchiveTextExtractor
 {
     public function extract(ArsipAsli $archive): string
     {
+        return $this->extractForProcessing($archive)->text;
+    }
+
+    public function extractForProcessing(ArsipAsli $archive): ArchiveTextExtractionResult
+    {
         $disk = Storage::disk('local');
 
         if (! $disk->exists($archive->file_path)) {
@@ -24,22 +33,24 @@ class ArchiveTextExtractor
         $path = $disk->path($archive->file_path);
         $extension = mb_strtolower(pathinfo($archive->file_name_original, PATHINFO_EXTENSION));
 
-        $text = match ($extension) {
+        $extraction = match ($extension) {
             'pdf' => $this->extractPdf($archive, $path),
-            'xls', 'xlsx' => $this->extractSpreadsheet($archive, $path, $extension),
+            'xls', 'xlsx' => new ArchiveTextExtractionResult(
+                $this->extractSpreadsheet($archive, $path, $extension),
+            ),
             default => throw new UnexpectedValueException('Format arsip tidak didukung untuk ekstraksi teks.'),
         };
 
-        $text = trim($text);
+        $text = trim($extraction->text);
 
         if ($text === '') {
             throw new \RuntimeException('Tidak ditemukan teks yang dapat diekstrak dari arsip.');
         }
 
-        return $text;
+        return new ArchiveTextExtractionResult($text, $extraction->usedOcr);
     }
 
-    private function extractPdf(ArsipAsli $archive, string $path): string
+    private function extractPdf(ArsipAsli $archive, string $path): ArchiveTextExtractionResult
     {
         if ($archive->mime_type !== 'application/pdf') {
             throw new UnexpectedValueException('Tipe MIME berkas tidak sesuai dengan ekstensi PDF.');
@@ -48,9 +59,85 @@ class ArchiveTextExtractor
         $config = new Config;
         $config->setDecodeMemoryLimit(64 * 1024 * 1024);
 
-        return (new Parser([], $config))
+        $text = (new Parser([], $config))
             ->parseFile($path)
             ->getText();
+
+        $minimumCharacters = max(0, (int) config('services.archive_ocr.minimum_text_chars', 30));
+
+        if (trim($text) !== '' && mb_strlen(trim($text)) >= $minimumCharacters) {
+            return new ArchiveTextExtractionResult(trim($text));
+        }
+
+        return new ArchiveTextExtractionResult($this->extractPdfWithOcr($path), true);
+    }
+
+    private function extractPdfWithOcr(string $path): string
+    {
+        $temporaryDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'arsip-ocr-'.Str::uuid();
+
+        if (! File::makeDirectory($temporaryDirectory, 0700)) {
+            throw new \RuntimeException('Direktori sementara untuk OCR tidak dapat dibuat.');
+        }
+
+        try {
+            $outputPrefix = $temporaryDirectory.DIRECTORY_SEPARATOR.'page';
+            $renderResult = Process::timeout((int) config('services.archive_ocr.process_timeout', 120))
+                ->run([
+                    (string) config('services.archive_ocr.pdftoppm_binary', 'pdftoppm'),
+                    '-png',
+                    '-r',
+                    '300',
+                    $path,
+                    $outputPrefix,
+                ]);
+
+            if ($renderResult->failed()) {
+                throw new \RuntimeException('Poppler gagal merender halaman PDF untuk OCR: '.trim($renderResult->errorOutput()));
+            }
+
+            $images = glob($outputPrefix.'-*.png') ?: [];
+            natsort($images);
+
+            if ($images === []) {
+                throw new \RuntimeException('Poppler tidak menghasilkan gambar halaman PDF untuk OCR.');
+            }
+
+            $recognizedPages = [];
+
+            foreach ($images as $index => $imagePath) {
+                $command = [
+                    (string) config('services.archive_ocr.tesseract_binary', 'tesseract'),
+                    $imagePath,
+                    'stdout',
+                    '-l',
+                    (string) config('services.archive_ocr.language', 'ind'),
+                ];
+                $tessdataDirectory = config('services.archive_ocr.tessdata_dir');
+
+                if (\is_string($tessdataDirectory) && trim($tessdataDirectory) !== '') {
+                    $command[] = '--tessdata-dir';
+                    $command[] = $tessdataDirectory;
+                }
+
+                $ocrResult = Process::timeout((int) config('services.archive_ocr.process_timeout', 120))
+                    ->run($command);
+
+                if ($ocrResult->failed()) {
+                    throw new \RuntimeException('Tesseract gagal membaca halaman PDF: '.trim($ocrResult->errorOutput()));
+                }
+
+                $pageText = trim($ocrResult->output());
+
+                if ($pageText !== '') {
+                    $recognizedPages[] = 'Halaman '.($index + 1)."\n".$pageText;
+                }
+            }
+
+            return trim(implode("\n\n", $recognizedPages));
+        } finally {
+            File::deleteDirectory($temporaryDirectory);
+        }
     }
 
     private function extractSpreadsheet(ArsipAsli $archive, string $path, string $extension): string

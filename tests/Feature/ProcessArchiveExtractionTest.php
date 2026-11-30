@@ -14,6 +14,7 @@ use App\Services\Ai\AiProviderAdapterRegistry;
 use App\Services\Ai\AiProviderPool;
 use App\Services\Archives\ArchiveRegisterImporter;
 use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
+use App\Services\Archives\PdfScanEngineService;
 use Closure;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,6 +29,13 @@ use Tests\TestCase;
 class ProcessArchiveExtractionTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+    }
 
     public function test_it_dispatches_encrypted_extraction_jobs_to_the_ai_queue(): void
     {
@@ -77,6 +85,7 @@ class ProcessArchiveExtractionTest extends TestCase
                 new AiProviderPool($registry),
                 app(ArchiveRegisterSpreadsheetReader::class),
                 app(ArchiveRegisterImporter::class),
+                app(PdfScanEngineService::class),
             );
 
         $archive->refresh();
@@ -86,9 +95,58 @@ class ProcessArchiveExtractionTest extends TestCase
         $this->assertSame('BKSDA DKI/2026', $archive->hasil_pemindaian[0]['kode_arsip']);
         $this->assertSame('1', $archive->hasil_pemindaian[0]['jumlah']);
         $this->assertSame('Berkas', $archive->hasil_pemindaian[0]['satuan']);
+        $this->assertSame('AI Fallback', $archive->hasil_pemindaian[0]['sumber_ekstraksi']);
         $this->assertSame('Isi dokumen', $archive->hasil_pemindaian[0]['raw_json']['teks']);
         $this->assertSame('active', $credential->fresh()->status);
         $this->assertDatabaseCount('data_terpilah', 0);
+    }
+
+    public function test_manual_ai_reprocessing_skips_local_rules_and_marks_its_source(): void
+    {
+        $archive = $this->createArchive();
+        $archive->update([
+            'teks_mentah' => implode("\n", [
+                'SURAT TUGAS',
+                'S. 1009/K.13/SKW-II/12/2019',
+                '',
+                'Untuk : Melaksanakan patroli kawasan konservasi',
+            ]),
+        ]);
+        $this->createCredential();
+        $registry = new AiProviderAdapterRegistry;
+        $registry->register('Provider Uji', new FakeArchiveExtractionAdapter(
+            fn (AiExtractionRequest $request, string $apiKey): AiExtractionResult => new AiExtractionResult([
+                [
+                    'no_urut' => '1',
+                    'nomor_arsip' => 'manual-ai',
+                    'kode_arsip' => 'KLHK/AI',
+                    'indeks' => 'Hasil AI manual',
+                    'jenis_series_arsip' => 'Surat',
+                    'tingkat_perkembangan' => 'Asli',
+                    'kurun_waktu' => '2019',
+                    'jumlah' => '1',
+                    'satuan' => 'Lembar',
+                    'kondisi' => 'Baik',
+                    'box' => null,
+                    'keterangan_nasib_akhir' => null,
+                    'raw_json' => ['teks' => $request->text],
+                ],
+            ]),
+        ));
+
+        (new ProcessArchiveExtraction($archive->id, false, true))
+            ->handle(
+                new AiProviderPool($registry),
+                app(ArchiveRegisterSpreadsheetReader::class),
+                app(ArchiveRegisterImporter::class),
+                app(PdfScanEngineService::class),
+            );
+
+        $record = $archive->fresh()->hasil_pemindaian[0];
+
+        $this->assertSame('manual-ai', $record['nomor_arsip']);
+        $this->assertSame('AI Fallback', $record['sumber_ekstraksi']);
+        $this->assertSame('success', $archive->fresh()->scan_status);
     }
 
     public function test_it_imports_archive_register_spreadsheets_locally_without_calling_ai(): void
@@ -120,6 +178,7 @@ class ProcessArchiveExtractionTest extends TestCase
                 app(AiProviderPool::class),
                 app(ArchiveRegisterSpreadsheetReader::class),
                 app(ArchiveRegisterImporter::class),
+                app(PdfScanEngineService::class),
             );
 
         $archive->refresh();
@@ -162,6 +221,7 @@ class ProcessArchiveExtractionTest extends TestCase
                 app(AiProviderPool::class),
                 app(ArchiveRegisterSpreadsheetReader::class),
                 app(ArchiveRegisterImporter::class),
+                app(PdfScanEngineService::class),
             );
 
         $archive->refresh();
@@ -213,6 +273,7 @@ class ProcessArchiveExtractionTest extends TestCase
                 app(AiProviderPool::class),
                 app(ArchiveRegisterSpreadsheetReader::class),
                 app(ArchiveRegisterImporter::class),
+                app(PdfScanEngineService::class),
             );
 
         Http::assertSent(function (Request $request): bool {
@@ -229,6 +290,75 @@ class ProcessArchiveExtractionTest extends TestCase
         });
     }
 
+    public function test_it_uses_local_rules_for_standard_pdfs_without_calling_ai(): void
+    {
+        $archive = $this->createArchive();
+        $archive->update([
+            'teks_mentah' => implode("\n", [
+                'BALAI KONSERVASI SUMBER DAYA ALAM JAKARTA',
+                'SURAT TUGAS',
+                'S. 1009/K.13/SKW-II/12/2019',
+                '',
+                'Untuk : Melaksanakan patroli kawasan konservasi',
+                '',
+                'Ditetapkan di Jakarta',
+                '12 Desember 2019',
+                'Kepala Balai',
+            ]),
+        ]);
+
+        (new ProcessArchiveExtraction($archive->id))
+            ->handle(
+                app(AiProviderPool::class),
+                app(ArchiveRegisterSpreadsheetReader::class),
+                app(ArchiveRegisterImporter::class),
+                app(PdfScanEngineService::class),
+            );
+
+        $archive->refresh();
+        $record = $archive->hasil_pemindaian[0];
+
+        $this->assertSame('success', $archive->scan_status);
+        $this->assertSame('S. 1009/K.13/SKW-II/12/2019', $record['nomor_berkas']);
+        $this->assertSame('SURAT TUGAS', $record['judul_arsip']);
+        $this->assertSame(
+            'Melaksanakan patroli kawasan konservasi bernomor S. 1009/K.13/SKW-II/12/2019',
+            $record['isi_ringkas'],
+        );
+        $this->assertSame('12 Desember 2019', $record['tanggal_arsip']);
+        $this->assertSame('1 Lembar', $record['jumlah_fisik']);
+        $this->assertSame('Regex Lokal', $record['sumber_ekstraksi']);
+        $this->assertFalse($record['butuh_verifikasi']);
+        $this->assertDatabaseCount('data_terpilah', 0);
+    }
+
+    public function test_it_marks_locally_parsed_ocr_results_for_manual_verification(): void
+    {
+        $archive = $this->createArchive();
+        $archive->update([
+            'teks_mentah' => implode("\n", [
+                'SURAT TUGAS',
+                'S. 1009/K.13/SKW-II/12/2019',
+                '',
+                'Untuk : Melaksanakan patroli kawasan konservasi',
+            ]),
+        ]);
+
+        (new ProcessArchiveExtraction($archive->id, true))
+            ->handle(
+                app(AiProviderPool::class),
+                app(ArchiveRegisterSpreadsheetReader::class),
+                app(ArchiveRegisterImporter::class),
+                app(PdfScanEngineService::class),
+            );
+
+        $record = $archive->fresh()->hasil_pemindaian[0];
+
+        $this->assertSame('Tesseract OCR', $record['sumber_ekstraksi']);
+        $this->assertSame('Tesseract OCR', $record['raw_json']['sumber_ekstraksi']);
+        $this->assertTrue($record['butuh_verifikasi']);
+    }
+
     public function test_terminal_failure_marks_the_archive_as_failed(): void
     {
         $archive = $this->createArchive();
@@ -243,14 +373,52 @@ class ProcessArchiveExtractionTest extends TestCase
     {
         $uploader ??= User::factory()->create();
 
-        return ArsipAsli::create([
+        $archive = ArsipAsli::create([
             'uploader_id' => $uploader->id,
             'file_name_original' => 'arsip.pdf',
-            'file_path' => 'arsip/arsip.pdf',
+            'file_path' => 'arsip/pending.pdf',
             'mime_type' => 'application/pdf',
             'file_size_kb' => 10,
             'scan_status' => 'pending',
         ]);
+
+        $path = 'arsip/'.$archive->id.'.pdf';
+        $archive->update(['file_path' => $path]);
+        Storage::disk('local')->put($path, $this->minimalPdf('Contoh arsip PDF'));
+
+        return $archive;
+    }
+
+    private function minimalPdf(string $text): string
+    {
+        $escapedText = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $text);
+        $stream = "BT /F1 12 Tf 72 720 Td ({$escapedText}) Tj ET";
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+                .'/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+            '<< /Length '.strlen($stream)." >>\nstream\n".$stream."\nendstream",
+        ];
+        $pdf = "%PDF-1.4\n";
+        $offsets = [0];
+
+        foreach ($objects as $index => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($index + 1)." 0 obj\n{$object}\nendobj\n";
+        }
+
+        $xrefOffset = strlen($pdf);
+        $pdf .= "xref\n0 6\n0000000000 65535 f \n";
+
+        foreach (array_slice($offsets, 1) as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+
+        return $pdf
+            ."trailer\n<< /Size 6 /Root 1 0 R >>\n"
+            ."startxref\n{$xrefOffset}\n%%EOF";
     }
 
     private function createCredential(

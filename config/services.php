@@ -43,4 +43,13 @@ return [
         'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),
     ],
 
+    'archive_ocr' => [
+        'tesseract_binary' => env('TESSERACT_BINARY', 'tesseract'),
+        'tessdata_dir' => env('TESSDATA_DIR'),
+        'pdftoppm_binary' => env('PDFTOPPM_BINARY', 'pdftoppm'),
+        'language' => env('TESSERACT_LANGUAGE', 'ind'),
+        'minimum_text_chars' => (int) env('ARCHIVE_OCR_MIN_TEXT_CHARS', 30),
+        'process_timeout' => (int) env('ARCHIVE_OCR_PROCESS_TIMEOUT', 120),
+    ],
+
 ];

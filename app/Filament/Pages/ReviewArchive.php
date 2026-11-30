@@ -4,18 +4,23 @@ namespace App\Filament\Pages;
 
 use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
+use App\Services\Archives\ArchiveRetentionService;
+use App\Jobs\ProcessArchiveExtraction;
 use Filament\Forms\Components\Actions\Action;
-use Filament\Forms\Components\Fieldset;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 
 class ReviewArchive extends Page implements HasForms
@@ -37,10 +42,19 @@ class ReviewArchive extends Page implements HasForms
     public string $fileName;
 
     #[Locked]
+    public string $previewUrl;
+
+    #[Locked]
+    public bool $isPdf;
+
+    #[Locked]
     public string $scanStatus;
 
     #[Locked]
     public bool $alreadySubmitted = false;
+
+    #[Locked]
+    public bool $canUseAi = false;
 
     #[Locked]
     public bool $showDuplicateConfirmation = false;
@@ -58,75 +72,144 @@ class ReviewArchive extends Page implements HasForms
         $record = $this->findOwnedArchive($archive);
         $this->archiveId = $record->id;
         $this->fileName = $record->file_name_original;
+        $this->previewUrl = route('archives.preview', ['archive' => $record]);
+        $this->isPdf = $record->mime_type === 'application/pdf';
         $this->scanStatus = $record->scan_status;
         $this->alreadySubmitted = $record->dataTerpilah()->exists();
+        $this->canUseAi = $record->scan_status === 'success'
+            && ! $this->alreadySubmitted
+            && mb_strtolower(pathinfo($record->file_name_original, PATHINFO_EXTENSION)) === 'pdf'
+            && filled($record->teks_mentah);
+
+        $records = $record->scan_status === 'success' && ! $this->alreadySubmitted
+            ? ($record->hasil_pemindaian ?? [])
+            : [];
+        $records = array_map(static function (array $result): array {
+            $result['sumber_ekstraksi'] ??= data_get($result, 'raw_json.sumber_ekstraksi', 'AI Fallback');
+            $result['butuh_verifikasi'] ??= in_array(
+                $result['sumber_ekstraksi'],
+                ['Tesseract OCR', 'AI Fallback'],
+                true,
+            );
+            $result['nomor_berkas'] ??= $result['nomor_arsip'] ?? null;
+            $result['tahun'] ??= isset($result['kurun_waktu']) && ctype_digit((string) $result['kurun_waktu'])
+                ? (int) $result['kurun_waktu']
+                : null;
+            $result['unit_kerja'] ??= 'BKSDA Jakarta';
+            $result['kode_klasifikasi'] ??= $result['kode_arsip'] ?? null;
+            $result['judul_arsip'] ??= $result['indeks'] ?? null;
+            $result['keadaan'] ??= $result['kondisi'] ?? 'Baik';
+            $result['jumlah_fisik'] ??= trim(implode(' ', array_filter([
+                $result['jumlah'] ?? null,
+                $result['satuan'] ?? null,
+            ]))) ?: null;
+            $result['no_boks'] ??= $result['box'] ?? null;
+            $result['tempat_simpan'] ??= 'Ruang Arsip BKSDA Jakarta';
+
+            return $result;
+        }, $records);
+
         $this->form->fill([
-            'records' => $record->scan_status === 'success' && ! $this->alreadySubmitted
-                ? ($record->hasil_pemindaian ?? [])
-                : [],
+            'records' => $records,
         ]);
     }
 
     public function form(Form $form): Form
     {
+        $verificationInputAttributes = static fn (Get $get): array => (bool) $get('butuh_verifikasi')
+            ? ['class' => 'border-amber-500 ring-1 ring-amber-500']
+            : [];
+
         return $form
             ->schema([
                 Repeater::make('records')
                     ->label('Hasil ekstraksi')
                     ->schema([
+                        Placeholder::make('verification_warning')
+                            ->label('Peringatan')
+                            ->content('Perlu Cek Fisik')
+                            ->extraAttributes([
+                                'class' => 'rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-400/10 dark:text-amber-200',
+                            ])
+                            ->visible(fn (Get $get): bool => (bool) $get('butuh_verifikasi')),
                         TextInput::make('no_urut')
                             ->label('No. urut')
                             ->numeric()
                             ->integer()
                             ->minValue(1)
-                            ->maxValue(4294967295),
-                        Fieldset::make('Nomor Arsip')
-                            ->schema([
-                                TextInput::make('nomor_arsip')
-                                    ->label('Nomor')
-                                    ->maxLength(100),
-                                TextInput::make('kode_arsip')
-                                    ->label('Kode')
-                                    ->maxLength(100),
-                            ])
-                            ->columns([
-                                'default' => 1,
-                                'md' => 2,
-                            ]),
-                        TextInput::make('indeks')
-                            ->label('Index')
-                            ->maxLength(65535),
-                        TextInput::make('jenis_series_arsip')
-                            ->label('Jenis / series arsip')
-                            ->maxLength(65535),
+                            ->maxValue(4294967295)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('nomor_berkas')
+                            ->label('No. berkas')
+                            ->maxLength(100)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('tahun')
+                            ->label('Tahun')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1900)
+                            ->maxValue(2200)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('unit_kerja')
+                            ->label('Unit kerja')
+                            ->maxLength(255)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('kode_klasifikasi')
+                            ->label('Kode klasifikasi')
+                            ->maxLength(100)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('judul_arsip')
+                            ->label('Indeks')
+                            ->maxLength(255)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        Textarea::make('isi_ringkas')
+                            ->label('Isi ringkas')
+                            ->rows(3)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('tanggal_arsip')
+                            ->label('Tanggal')
+                            ->maxLength(100)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
                         TextInput::make('tingkat_perkembangan')
                             ->label('Tk. perkembangan')
-                            ->maxLength(100),
-                        TextInput::make('kurun_waktu')
-                            ->label('Kurun waktu')
-                            ->maxLength(100),
-                        Fieldset::make('Jumlah')
-                            ->schema([
-                                TextInput::make('jumlah')
-                                    ->label('Jumlah')
-                                    ->maxLength(50),
-                                TextInput::make('satuan')
-                                    ->label('Satuan')
-                                    ->maxLength(50),
-                            ])
-                            ->columns([
-                                'default' => 1,
-                                'md' => 2,
+                            ->maxLength(100)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('keadaan')
+                            ->label('Keadaan')
+                            ->maxLength(100)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('jumlah_fisik')
+                            ->label('Jumlah')
+                            ->maxLength(50)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('no_boks')
+                            ->label('No. boks')
+                            ->maxLength(100)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        TextInput::make('tempat_simpan')
+                            ->label('Tempat simpan')
+                            ->maxLength(255)
+                            ->extraInputAttributes($verificationInputAttributes, merge: true),
+                        Hidden::make('nomor_arsip'),
+                        Hidden::make('kode_arsip'),
+                        Hidden::make('indeks'),
+                        Hidden::make('jenis_series_arsip'),
+                        Hidden::make('kurun_waktu'),
+                        Hidden::make('jumlah'),
+                        Hidden::make('satuan'),
+                        Hidden::make('kondisi'),
+                        Hidden::make('box'),
+                        Hidden::make('keterangan_nasib_akhir'),
+                        Hidden::make('rute_arsip'),
+                        Hidden::make('sumber_ekstraksi')
+                            ->rules([
+                                'nullable',
+                                'string',
+                                Rule::in(['Regex Lokal', 'Tesseract OCR', 'AI Fallback', 'Excel Import']),
                             ]),
-                        TextInput::make('kondisi')
-                            ->label('Kondisi')
-                            ->maxLength(100),
-                        TextInput::make('box')
-                            ->label('Box')
-                            ->maxLength(65535),
-                        TextInput::make('keterangan_nasib_akhir')
-                            ->label('Keterangan nasib akhir')
-                            ->maxLength(65535),
+                        Hidden::make('butuh_verifikasi')
+                            ->default(false)
+                            ->rules(['boolean']),
                         Hidden::make('raw_json')
                             ->rules(['nullable', 'array']),
                     ])
@@ -144,6 +227,63 @@ class ReviewArchive extends Page implements HasForms
     public function submit(): void
     {
         $this->saveReviewedRecords(confirmDuplicates: false);
+    }
+
+    public function reprocessWithAi(): void
+    {
+        $archive = $this->findOwnedArchive($this->archiveId);
+
+        if (
+            mb_strtolower(pathinfo($archive->file_name_original, PATHINFO_EXTENSION)) !== 'pdf'
+            || blank($archive->teks_mentah)
+        ) {
+            Notification::make()
+                ->title('Teks PDF belum tersedia untuk dirapikan dengan AI')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $usedOcr = collect($archive->hasil_pemindaian ?? [])
+            ->contains(static fn (array $record): bool => ($record['sumber_ekstraksi'] ?? null) === 'Tesseract OCR');
+
+        $queued = DB::transaction(function () use ($usedOcr): bool {
+            $archive = $this->findOwnedArchive($this->archiveId, lock: true);
+
+            if (
+                $archive->scan_status !== 'success'
+                || $archive->dataTerpilah()->exists()
+                || $archive->hasil_pemindaian === null
+            ) {
+                return false;
+            }
+
+            $archive->update(['scan_status' => 'pending']);
+            ProcessArchiveExtraction::dispatch($archive->id, $usedOcr, true);
+
+            return true;
+        });
+
+        if (! $queued) {
+            Notification::make()
+                ->title('Hasil arsip tidak lagi tersedia untuk diproses ulang')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $this->scanStatus = 'pending';
+        $this->canUseAi = false;
+
+        Notification::make()
+            ->title('Pemrosesan ulang dengan AI dimulai')
+            ->body('Hasil terbaru akan tersedia setelah antrean selesai.')
+            ->success()
+            ->send();
+
+        $this->redirect(UploadArchive::getUrl(), navigate: true);
     }
 
     public function confirmDuplicateSubmission(): void
@@ -218,18 +358,73 @@ class ReviewArchive extends Page implements HasForms
                 static fn (array $record): array => [
                     'uploader_id' => $archive->uploader_id,
                     'no_urut' => filled($record['no_urut'] ?? null) ? (int) $record['no_urut'] : null,
-                    'nomor_arsip' => filled($record['nomor_arsip'] ?? null) ? trim($record['nomor_arsip']) : null,
-                    'kode_arsip' => filled($record['kode_arsip'] ?? null) ? trim($record['kode_arsip']) : null,
-                    'indeks' => filled($record['indeks'] ?? null) ? trim($record['indeks']) : null,
+                    'nomor_berkas' => filled($record['nomor_berkas'] ?? $record['nomor_arsip'] ?? null)
+                        ? trim($record['nomor_berkas'] ?? $record['nomor_arsip'])
+                        : null,
+                    'tahun' => filled($record['tahun'] ?? $record['kurun_waktu'] ?? null)
+                        && is_numeric($record['tahun'] ?? $record['kurun_waktu'])
+                        ? (int) ($record['tahun'] ?? $record['kurun_waktu'])
+                        : null,
+                    'unit_kerja' => filled($record['unit_kerja'] ?? null) ? trim($record['unit_kerja']) : 'BKSDA Jakarta',
+                    'kode_klasifikasi' => filled($record['kode_klasifikasi'] ?? $record['kode_arsip'] ?? null)
+                        ? trim($record['kode_klasifikasi'] ?? $record['kode_arsip'])
+                        : null,
+                    'judul_arsip' => filled($record['judul_arsip'] ?? $record['indeks'] ?? null)
+                        ? trim($record['judul_arsip'] ?? $record['indeks'])
+                        : null,
+                    'isi_ringkas' => filled($record['isi_ringkas'] ?? null) ? trim($record['isi_ringkas']) : null,
+                    'tanggal_arsip' => filled($record['tanggal_arsip'] ?? null) ? trim($record['tanggal_arsip']) : null,
+                    'keadaan' => filled($record['keadaan'] ?? $record['kondisi'] ?? null)
+                        ? trim($record['keadaan'] ?? $record['kondisi'])
+                        : 'Baik',
+                    'jumlah_fisik' => filled($record['jumlah_fisik'] ?? null)
+                        ? trim($record['jumlah_fisik'])
+                        : (trim(implode(' ', array_filter([
+                            $record['jumlah'] ?? null,
+                            $record['satuan'] ?? null,
+                        ]))) ?: null),
+                    'no_boks' => filled($record['no_boks'] ?? $record['box'] ?? null)
+                        ? trim($record['no_boks'] ?? $record['box'])
+                        : null,
+                    'tempat_simpan' => filled($record['tempat_simpan'] ?? null)
+                        ? trim($record['tempat_simpan'])
+                        : 'Ruang Arsip BKSDA Jakarta',
+                    'rute_arsip' => filled($record['rute_arsip'] ?? null) ? trim($record['rute_arsip']) : null,
+                    'status_arsip' => app(ArchiveRetentionService::class)->statusForYear(
+                        filled($record['tahun'] ?? $record['kurun_waktu'] ?? null)
+                            && is_numeric($record['tahun'] ?? $record['kurun_waktu'])
+                            ? (int) ($record['tahun'] ?? $record['kurun_waktu'])
+                            : null,
+                    ),
+                    'is_lengkap' => filled($record['isi_ringkas'] ?? null),
+                    'nomor_arsip' => filled($record['nomor_berkas'] ?? $record['nomor_arsip'] ?? null)
+                        ? trim($record['nomor_berkas'] ?? $record['nomor_arsip'])
+                        : null,
+                    'kode_arsip' => filled($record['kode_klasifikasi'] ?? $record['kode_arsip'] ?? null)
+                        ? trim($record['kode_klasifikasi'] ?? $record['kode_arsip'])
+                        : null,
+                    'indeks' => filled($record['judul_arsip'] ?? $record['indeks'] ?? null)
+                        ? trim($record['judul_arsip'] ?? $record['indeks'])
+                        : null,
                     'jenis_series_arsip' => filled($record['jenis_series_arsip'] ?? null) ? trim($record['jenis_series_arsip']) : null,
                     'tingkat_perkembangan' => filled($record['tingkat_perkembangan'] ?? null) ? trim($record['tingkat_perkembangan']) : null,
-                    'kurun_waktu' => filled($record['kurun_waktu'] ?? null) ? trim($record['kurun_waktu']) : null,
+                    'kurun_waktu' => filled($record['tahun'] ?? $record['kurun_waktu'] ?? null)
+                        ? (string) ($record['tahun'] ?? $record['kurun_waktu'])
+                        : null,
                     'jumlah' => filled($record['jumlah'] ?? null) ? trim($record['jumlah']) : null,
                     'satuan' => filled($record['satuan'] ?? null) ? trim($record['satuan']) : null,
-                    'kondisi' => filled($record['kondisi'] ?? null) ? trim($record['kondisi']) : null,
-                    'box' => filled($record['box'] ?? null) ? trim($record['box']) : null,
+                    'kondisi' => filled($record['keadaan'] ?? $record['kondisi'] ?? null)
+                        ? trim($record['keadaan'] ?? $record['kondisi'])
+                        : null,
+                    'box' => filled($record['no_boks'] ?? $record['box'] ?? null)
+                        ? trim($record['no_boks'] ?? $record['box'])
+                        : null,
                     'keterangan_nasib_akhir' => filled($record['keterangan_nasib_akhir'] ?? null)
                         ? trim($record['keterangan_nasib_akhir'])
+                        : null,
+                    'butuh_verifikasi' => (bool) ($record['butuh_verifikasi'] ?? false),
+                    'sumber_ekstraksi' => filled($record['sumber_ekstraksi'] ?? null)
+                        ? trim($record['sumber_ekstraksi'])
                         : null,
                     'raw_json' => \is_array($record['raw_json'] ?? null) ? $record['raw_json'] : null,
                 ],
@@ -273,8 +468,8 @@ class ReviewArchive extends Page implements HasForms
         foreach ($records as $index => $record) {
             $normalizedRecords[] = [
                 'row' => $index + 1,
-                'nomor_arsip' => $this->normalizeForDuplicateCheck($record['nomor_arsip'] ?? null),
-                'kode_arsip' => $this->normalizeForDuplicateCheck($record['kode_arsip'] ?? null),
+                'nomor_arsip' => $this->normalizeForDuplicateCheck($record['nomor_berkas'] ?? $record['nomor_arsip'] ?? null),
+                'kode_arsip' => $this->normalizeForDuplicateCheck($record['kode_klasifikasi'] ?? $record['kode_arsip'] ?? null),
             ];
         }
 

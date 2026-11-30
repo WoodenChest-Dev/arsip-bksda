@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class ArchiveRegisterImporter
 {
     /**
-     * @param  list<array<string, int|string|null>>  $records
+     * @param  list<array<string, bool|int|string|null>>  $records
      */
     public function import(ArsipAsli $archive, array $records): int
     {

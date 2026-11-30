@@ -1,0 +1,20 @@
+Waktu: 26 November 2026, 15:28
+File yang diubah:
+- app/Services/Archives/PdfScanEngineService.php
+- app/Jobs/ProcessArchiveExtraction.php
+- app/Filament/Pages/UploadArchive.php
+- resources/views/filament/pages/upload-archive.blade.php
+- tests/Feature/PdfScanEngineServiceTest.php
+- tests/Feature/ProcessArchiveExtractionTest.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_15-28_parser-pdf-digital.txt
+
+Ringkasan Perubahan:
+- Unggahan PDF kini masuk antrean ekstraksi lokal dengan status pending, lalu bisa ditinjau setelah pemrosesan selesai.
+- PDF digital diproses dengan Smalot untuk jumlah halaman dan parser lokal untuk kode surat, judul, ringkasan, serta tanggal bertingkat.
+- Berkas dengan kode atau ringkasan yang tidak berhasil dibaca tetap memakai fallback AI yang sudah ada.
+- OCR untuk PDF scan belum diaktifkan karena alat render PDF belum tersedia. Status JRA tidak dihitung sesuai arahan pengguna.
+- Tes parser, antrean upload, dan fallback terkait lulus.
+
+Alasan:
+Melanjutkan subfitur PDF Tahap 2 dengan komponen yang tersedia, tanpa mengarang aturan JRA atau memasang alat tambahan yang belum disetujui.

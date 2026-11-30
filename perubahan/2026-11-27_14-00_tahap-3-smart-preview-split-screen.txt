@@ -1,0 +1,27 @@
+Waktu: 27 November 2026, 14:00
+Tahap: Tahap 3 - Upgrade Livewire Smart Preview
+
+File yang diubah:
+- app/Filament/Pages/ReviewArchive.php
+- resources/views/filament/pages/review-archive.blade.php
+- routes/web.php
+- tests/Feature/ReviewArchiveTest.php
+
+Perubahan:
+- Halaman tinjau menampilkan panel dokumen dan form dalam dua kolom pada desktop.
+- Pada layar ponsel, dokumen ditampilkan dalam accordion "Lihat Dokumen Asli" di atas formulir.
+- PDF dapat dipratinjau secara inline. Endpoint preview hanya dapat diakses setelah login dan oleh pemilik arsip, memeriksa keberadaan file, serta mengirim header respons PDF dan cache privat.
+- Untuk berkas non-PDF, panel menyediakan tautan unduh berkas asli.
+- Hasil yang ditandai butuh verifikasi menampilkan peringatan amber "Perlu Cek Fisik" dan sorotan pada field formulir.
+- Nilai butuh_verifikasi ikut disimpan bersama data hasil tinjauan.
+- Menambahkan tes untuk tata letak, akses endpoint berdasarkan pemilik, respons PDF, dan persistensi penanda verifikasi.
+
+Validasi:
+- php artisan test --filter=ReviewArchiveTest: 13 tes lulus, 77 assertions.
+- Laravel Pint pada file PHP terkait: lulus.
+- Route archives.preview terdaftar.
+
+Catatan cakupan:
+- Ini mencatat perubahan split-screen yang telah dikerjakan, bukan menyatakan seluruh Tahap 3 selesai.
+- Penyelarasan formulir tinjau dengan 13 kolom standar BKSDA pada PRD masih perlu dituntaskan; formulir saat ini masih menggunakan sejumlah field lama.
+- JRA tetap ditunda sesuai keputusan pengguna sampai tersedia jadwal retensi resmi.

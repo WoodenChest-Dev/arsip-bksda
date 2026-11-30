@@ -1,0 +1,7 @@
+Waktu: 26-11-2026 14:48 WIB
+File yang diubah:
+- app/Filament/Pages/UploadArchive.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_14-48_menerima-mime-zip-xlsx.txt
+Ringkasan Perubahan: Mengizinkan MIME ZIP dan octet-stream sebagai alternatif pada uploader spreadsheet, selain MIME standar PDF/XLS/XLSX.
+Alasan: Sebagian browser atau sistem operasi dapat melaporkan berkas XLSX sebagai ZIP atau octet-stream. Validasi ekstensi dan isi workbook di server tetap membatasi berkas pada format arsip yang valid.

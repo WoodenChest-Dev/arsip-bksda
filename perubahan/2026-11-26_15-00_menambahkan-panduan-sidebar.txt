@@ -1,0 +1,13 @@
+Waktu: 26-11-2026 15:00 WIB
+File yang diubah:
+- app/Filament/Pages/UploadArchive.php
+- app/Filament/Pages/Guide.php
+- app/Providers/Filament/AdminPanelProvider.php
+- resources/views/filament/pages/upload-archive.blade.php
+- resources/views/filament/pages/guide.blade.php
+- resources/views/filament/components/sidebar-guide-link.blade.php
+- tests/Feature/UploadArchiveTest.php
+- tests/Feature/GuidePageTest.php
+- perubahan/2026-11-26_15-00_menambahkan-panduan-sidebar.txt
+Ringkasan Perubahan: Meringkas teks pada halaman unggah dan menambahkan halaman Panduan yang dapat dibuka melalui ikon tanda tanya di bagian bawah sidebar.
+Alasan: Mengurangi teks yang memenuhi halaman utama, tetapi tetap menyediakan petunjuk ringkas untuk fitur dan menu aplikasi.

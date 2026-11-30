@@ -1,0 +1,9 @@
+Waktu: 30-11-2026 15:11 WIB
+File yang diubah:
+- app/Jobs/ImportArchiveRegister.php
+- app/Filament/Pages/UploadArchive.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-30_15-11_import-excel-queue.txt
+Ringkasan Perubahan: Impor register XLS/XLSX terstruktur kini dimasukkan ke antrean `file-extraction`; unggah langsung mengembalikan status pending. Job mengimpor workbook di background, menandai format/data register yang tidak didukung sebagai gagal, dan mencatat alasan kegagalan ke log.
+Alasan: Memindahkan parsing ribuan baris Excel dari request web ke Laravel Queue sesuai PRD.
+Validasi: Full suite 101 tes / 511 assertions lulus; Pint lulus. Queue worker diverifikasi aktif, MySQL tersedia, dan halaman login merespons HTTP 200.

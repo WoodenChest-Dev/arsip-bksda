@@ -3,10 +3,10 @@
 namespace App\Filament\Pages;
 
 use App\Models\ArsipAsli;
+use App\Jobs\ExtractArchiveText;
+use App\Jobs\ImportArchiveRegister;
 use App\Rules\ValidArchiveFile;
 use App\Services\Archives\ArchiveActionRateLimiter;
-use App\Services\Archives\ArchiveRegisterImporter;
-use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -49,7 +49,6 @@ class UploadArchive extends Page implements HasForms
                 FileUpload::make('file')
                     ->label('Berkas arsip')
                     ->required()
-                    ->extraInputAttributes(['accept' => '.pdf,.xls,.xlsx'])
                     ->rules([
                         'required',
                         'file',
@@ -66,19 +65,17 @@ class UploadArchive extends Page implements HasForms
                     ->disk('local')
                     ->directory('arsip')
                     ->storeFiles(false)
-                    ->helperText('Format PDF, XLS, atau XLSX; ukuran maksimum 20 MB. Spreadsheet hingga sekitar 250.000 sel biasanya lebih cepat diproses.'),
+                    ->helperText('PDF, XLS, atau XLSX · Maks. 20 MB.'),
                 Checkbox::make('structured_data')
                     ->label('Data sudah rapi dan terstruktur')
                     ->default(false)
-                    ->helperText('Centang hanya untuk XLS/XLSX dengan kolom register arsip yang sudah rapi. Sistem akan membaca dan menyimpan baris ke Data Terpilah langsung saat unggah. Jika tidak dicentang, berkas disimpan saja agar datanya dapat Anda masukkan secara manual.'),
+                    ->helperText('Centang untuk register XLS/XLSX yang akan diimpor melalui antrean.'),
             ])
             ->statePath('data');
     }
 
     public function saveArchive(
         ArchiveActionRateLimiter $rateLimiter,
-        ArchiveRegisterSpreadsheetReader $spreadsheetReader,
-        ArchiveRegisterImporter $spreadsheetImporter,
     ): void {
         $rateLimiter->ensureAllowed('upload');
 
@@ -105,6 +102,7 @@ class UploadArchive extends Page implements HasForms
             'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             default => throw new \RuntimeException('Ekstensi berkas arsip tidak didukung.'),
         };
+        $isPdf = $extension === 'pdf';
         $fileSizeKb = (int) ceil($file->getSize() / 1024);
         $path = $file->store('arsip', 'local');
 
@@ -113,8 +111,6 @@ class UploadArchive extends Page implements HasForms
         }
 
         $archive = null;
-        $importedCount = null;
-
         try {
             $archive = DB::transaction(fn (): ArsipAsli => ArsipAsli::create([
                 'uploader_id' => auth()->id(),
@@ -122,25 +118,13 @@ class UploadArchive extends Page implements HasForms
                 'file_path' => $path,
                 'mime_type' => $mimeType,
                 'file_size_kb' => $fileSizeKb,
-                'scan_status' => 'success',
+                'scan_status' => $isPdf || $isStructured ? 'pending' : 'success',
             ]));
 
             if ($isStructured) {
-                $records = $spreadsheetReader->read($archive);
-
-                if ($records === null) {
-                    throw ValidationException::withMessages([
-                        'data.file' => 'Kolom spreadsheet tidak sesuai format register arsip yang didukung.',
-                    ]);
-                }
-
-                if ($records === []) {
-                    throw ValidationException::withMessages([
-                        'data.file' => 'Spreadsheet register tidak berisi baris data untuk disimpan.',
-                    ]);
-                }
-
-                $importedCount = $spreadsheetImporter->import($archive, $records);
+                ImportArchiveRegister::dispatch($archive->id);
+            } elseif ($isPdf) {
+                ExtractArchiveText::dispatch($archive->id);
             }
         } catch (Throwable $exception) {
             $archive?->delete();
@@ -152,12 +136,14 @@ class UploadArchive extends Page implements HasForms
         $this->form->fill();
 
         $notification = Notification::make()
-            ->title($isStructured ? 'Data spreadsheet berhasil disimpan' : 'Arsip berhasil diunggah');
+            ->title('Arsip berhasil diunggah');
 
-        if ($importedCount !== null) {
-            $notification->body(number_format($importedCount, 0, ',', '.').' baris langsung masuk ke Data Terpilah.');
+        if ($isStructured) {
+            $notification->body('Register spreadsheet sedang diimpor melalui antrean. Data akan tersedia setelah proses selesai.');
+        } elseif ($isPdf) {
+            $notification->body('PDF sedang diproses secara lokal di latar belakang.');
         } else {
-            $notification->body('Berkas disimpan tanpa pemindaian AI. Buka Data Terpilah lalu pilih “Tambah data manual” untuk memasukkan datanya.');
+            $notification->body('Berkas disimpan. Buka Data Terpilah lalu pilih “Tambah data manual” untuk memasukkan datanya.');
         }
 
         $notification->success()->send();

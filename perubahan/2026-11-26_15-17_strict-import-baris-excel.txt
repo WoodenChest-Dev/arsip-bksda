@@ -1,0 +1,15 @@
+Waktu: 26 November 2026, 15:17
+File yang diubah:
+- app/Services/Archives/ArchiveRegisterSpreadsheetReader.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_15-11_excel-import-bksda.txt
+- perubahan/2026-11-26_15-17_strict-import-baris-excel.txt
+
+Ringkasan Perubahan:
+- Mengubah aturan impor kedua format register Excel: baris data hanya disimpan jika semua kolom register yang dikenali terisi.
+- Baris template kosong dan baris dengan kolom kosong kini dilewati; baris yang disimpan selalu ditandai lengkap.
+- Tes mencakup format lama dan template BKSDA, termasuk baris yang tidak lengkap.
+- Tahap PDF/OCR dan aturan JRA tidak dilanjutkan.
+
+Alasan:
+Mengikuti arahan terbaru agar baris Excel dengan kolom kosong tidak masuk database dan memprioritaskan pembenahan Excel.

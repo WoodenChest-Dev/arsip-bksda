@@ -1,0 +1,7 @@
+Waktu: 30-11-2026 11:27 WIB
+File yang diubah:
+- app/Services/Archives/SelectedArchiveDataExporter.php
+- tests/Feature/SelectedArchiveDataExporterTest.php
+- perubahan/2026-11-30_11-27_upgrade-excel-13-kolom.txt
+Ringka​​san Perubahan: Bulk export Excel kini menggunakan 13 kolom standar BKSDA, judul pada baris pertama, tanggal ekspor pada baris kedua, dan header kolom pada baris keempat. Struktur mendukung kolom baru sekaligus fallback ke data v1.0 lama.
+Alasan: Memenuhi format template DAFTAR ARSIP FIX BKSDA Jakarta pada PRD v2.0.

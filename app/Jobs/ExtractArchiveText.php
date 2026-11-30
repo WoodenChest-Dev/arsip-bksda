@@ -30,13 +30,13 @@ class ExtractArchiveText implements ShouldBeEncrypted, ShouldQueue
     public function handle(ArchiveTextExtractor $extractor): void
     {
         $archive = ArsipAsli::query()->findOrFail($this->archiveId);
-        $text = $extractor->extract($archive);
+        $extraction = $extractor->extractForProcessing($archive);
 
         $archive->update([
-            'teks_mentah' => $text,
+            'teks_mentah' => $extraction->text,
         ]);
 
-        ProcessArchiveExtraction::dispatch($archive->id);
+        ProcessArchiveExtraction::dispatch($archive->id, $extraction->usedOcr);
     }
 
     public function failed(?Throwable $exception): void

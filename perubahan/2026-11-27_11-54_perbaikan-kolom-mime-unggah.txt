@@ -1,0 +1,17 @@
+Waktu: 27 November 2026, 11:54
+File yang diubah:
+- database/migrations/2026_11_27_115300_expand_archive_mime_type_column.php
+
+Ringkasan Perubahan:
+- Memperbesar kolom `arsip_asli.mime_type` dari 50 menjadi 255 karakter melalui migrasi aditif.
+- Migrasi berhasil diterapkan pada database Laragon `db_pakrido`; data yang ada tidak dihapus atau diubah.
+
+Alasan:
+- Log Laravel menunjukkan unggah gagal saat menyimpan arsip dengan SQLSTATE 22001 / MySQL 1406, karena nilai `mime_type` terlalu panjang untuk kolom 50 karakter.
+- MIME XLSX resmi lebih panjang dari 50 karakter, sehingga insert arsip gagal dan antarmuka menampilkan error 505.
+
+Validasi:
+- 13 tes unggah PDF, XLS, dan XLSX lulus dengan 77 assertions.
+- Laravel Pint lulus.
+- Database Laragon menunjukkan `mime_type varchar(255)`.
+- Halaman unggah di port 8000 merespons HTTP 200.

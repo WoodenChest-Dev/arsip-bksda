@@ -1,0 +1,10 @@
+Waktu: 30-11-2026 14:47 WIB
+File yang diubah:
+- app/Filament/Pages/ReviewArchive.php
+- app/Filament/Resources/DataTerpilahResource.php
+- tests/Feature/ReviewArchiveTest.php
+- tests/Feature/ArchiveManagementResourceTest.php
+- perubahan/2026-11-30_14-47_upgrade-form-tabel-13-kolom.txt
+Ringkasan Perubahan: Form review dan input manual memakai kolom standar BKSDA; tabel Data Terpilah menampilkan metadata standar; hasil review menyimpan kolom baru dan menjaga alias data lama untuk kompatibilitas. Kelengkapan dihitung dari keberadaan isi_ringkas.
+Alasan: Menutup gap antara hasil parser/database dan UI sehingga operator dapat meninjau serta menyimpan 13 kolom standar.
+Validasi: 21 tes / 162 assertions lulus; Pint lulus.

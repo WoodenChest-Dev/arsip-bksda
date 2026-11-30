@@ -1,0 +1,15 @@
+Waktu: 26 November 2026, 15:11
+File yang diubah:
+- app/Services/Archives/ArchiveRegisterSpreadsheetReader.php
+- app/Services/Archives/ArchiveRegisterImporter.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_15-11_excel-import-bksda.txt
+
+Ringkasan Perubahan:
+- Reader spreadsheet kini mengenali template BKSDA dengan header pada baris ke-4 serta tetap mendukung format register lama.
+- Baris template kosong dan setiap baris data dengan satu atau lebih kolom kosong dilewati.
+- Nilai unit kerja, kode klasifikasi, dan tingkat perkembangan dinormalisasi; data standar BKSDA disimpan bersama kolom lama agar tampilan yang ada tetap kompatibel.
+- Menambahkan tes impor XLSX untuk baris template, baris tidak lengkap, dan normalisasi.
+
+Alasan:
+Memenuhi subfitur Excel importer Tahap 2 PRD v2 tanpa mengubah proses PDF/OCR yang menjadi subfitur berikutnya.

@@ -3,7 +3,11 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\UploadArchive;
+use App\Jobs\ExtractArchiveText;
+use App\Jobs\ImportArchiveRegister;
 use App\Models\ArsipAsli;
+use App\Services\Archives\ArchiveRegisterImporter;
+use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -33,13 +37,16 @@ class UploadArchiveTest extends TestCase
             ->assertOk()
             ->assertSee('ARSIP-BKSDA')
             ->assertSee('Unggah Arsip')
-            ->assertSee('tanpa pemindaian AI')
             ->assertSee('Data sudah rapi dan terstruktur')
-            ->assertSee('maksimum 20 MB')
+            ->assertSee('PDF, XLS, atau XLSX')
+            ->assertSee('Maks. 20 MB')
+            ->assertSee('Panduan penggunaan')
+            ->assertSee('acceptedFileTypes: null')
+            ->assertDontSee('accept=".pdf,.xls,.xlsx"', false)
             ->assertSee('sm:flex-row', false);
     }
 
-    public function test_unstructured_pdf_is_saved_privately_for_manual_entry_without_queueing_ai(): void
+    public function test_unstructured_pdf_is_saved_privately_and_queued_for_local_extraction(): void
     {
         Storage::fake('local');
         Queue::fake();
@@ -60,16 +67,18 @@ class UploadArchiveTest extends TestCase
         $this->assertSame($user->id, $archive->uploader_id);
         $this->assertSame('laporan.pdf', $archive->file_name_original);
         $this->assertSame('application/pdf', $archive->mime_type);
-        $this->assertSame('success', $archive->scan_status);
+        $this->assertSame('pending', $archive->scan_status);
         $this->assertSame(128, $archive->file_size_kb);
         Storage::disk('local')->assertExists($archive->file_path);
         $this->assertStringStartsWith('arsip/', $archive->file_path);
-        Queue::assertNothingPushed();
+        Queue::assertPushed(ExtractArchiveText::class, fn (ExtractArchiveText $job): bool => $job->archiveId === $archive->id);
 
         $this->actingAs($user)
             ->get('/admin/upload-archive')
             ->assertOk()
-            ->assertSee('Tambah data manual');
+            ->assertSee('Sedang diproses')
+            ->assertSee('Tunggu pemindaian selesai')
+            ->assertDontSee('Tambah data manual');
     }
 
     public function test_legacy_and_modern_excel_files_are_accepted(): void
@@ -121,7 +130,7 @@ class UploadArchiveTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_structured_register_spreadsheet_is_imported_immediately_without_queueing(): void
+    public function test_structured_register_spreadsheet_is_queued_and_imported_by_the_worker(): void
     {
         Storage::fake('local');
         Queue::fake();
@@ -137,8 +146,21 @@ class UploadArchiveTest extends TestCase
 
         $archive = ArsipAsli::query()->sole();
 
-        $this->assertSame('success', $archive->scan_status);
+        $this->assertSame('pending', $archive->scan_status);
         $this->assertSame($user->id, $archive->uploader_id);
+        Queue::assertPushed(
+            ImportArchiveRegister::class,
+            fn (ImportArchiveRegister $job): bool => $job->archiveId === $archive->id
+                && $job->queue === 'file-extraction',
+        );
+        $this->assertDatabaseCount('data_terpilah', 0);
+
+        (new ImportArchiveRegister($archive->id))->handle(
+            app(ArchiveRegisterSpreadsheetReader::class),
+            app(ArchiveRegisterImporter::class),
+        );
+
+        $this->assertSame('success', $archive->fresh()->scan_status);
         $this->assertDatabaseHas('data_terpilah', [
             'file_id' => $archive->id,
             'uploader_id' => $user->id,
@@ -151,11 +173,72 @@ class UploadArchiveTest extends TestCase
             'keterangan_nasib_akhir' => 'TETAP',
         ]);
         $this->assertDatabaseCount('data_terpilah', 1);
+        $this->assertDatabaseMissing('data_terpilah', [
+            'file_id' => $archive->id,
+            'nomor_arsip' => '0212',
+        ]);
         Storage::disk('local')->assertExists($archive->file_path);
-        Queue::assertNothingPushed();
     }
 
-    public function test_structured_import_rejects_workbooks_without_register_columns(): void
+    public function test_bksda_register_import_skips_template_rows_and_keeps_incomplete_archive_metadata(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        $this->travelTo(now()->setDate(2026, 11, 30));
+        $user = User::factory()->create();
+        $file = $this->createBksdaArchiveRegisterUpload('register.xlsx');
+
+        Livewire::actingAs($user)
+            ->test(UploadArchive::class)
+            ->set('data.file', $file)
+            ->set('data.structured_data', true)
+            ->call('saveArchive')
+            ->assertHasNoErrors();
+
+        $archive = ArsipAsli::query()->sole();
+
+        $this->assertSame('pending', $archive->scan_status);
+        Queue::assertPushed(
+            ImportArchiveRegister::class,
+            fn (ImportArchiveRegister $job): bool => $job->archiveId === $archive->id,
+        );
+
+        (new ImportArchiveRegister($archive->id))->handle(
+            app(ArchiveRegisterSpreadsheetReader::class),
+            app(ArchiveRegisterImporter::class),
+        );
+
+        $this->assertSame('success', $archive->fresh()->scan_status);
+        $this->assertDatabaseCount('data_terpilah', 2);
+        $this->assertDatabaseHas('data_terpilah', [
+            'file_id' => $archive->id,
+            'nomor_berkas' => '00001/KSDA DKI/26',
+            'tahun' => 2019,
+            'unit_kerja' => 'BKSDA Jakarta',
+            'kode_klasifikasi' => 'OTL. 2.5',
+            'judul_arsip' => 'Surat Tugas',
+            'isi_ringkas' => 'Untuk kegiatan monitoring',
+            'tanggal_arsip' => 'Desember 2019',
+            'tingkat_perkembangan' => 'Copy',
+            'jumlah_fisik' => '1 Lembar',
+            'no_boks' => 'BOKS 1',
+            'sumber_ekstraksi' => 'Excel Import',
+            'is_lengkap' => true,
+        ]);
+        $this->assertDatabaseHas('data_terpilah', [
+            'file_id' => $archive->id,
+            'nomor_berkas' => '00002/KSDA DKI/26',
+            'tahun' => 2020,
+            'kode_klasifikasi' => 'OTL. 2.5',
+            'jumlah_fisik' => '2 Lembar',
+            'no_boks' => 'BOKS 2',
+            'isi_ringkas' => null,
+            'is_lengkap' => false,
+            'status_arsip' => 'aktif',
+        ]);
+    }
+
+    public function test_queued_structured_import_marks_unsupported_registers_failed(): void
     {
         Storage::fake('local');
         Queue::fake();
@@ -167,12 +250,23 @@ class UploadArchiveTest extends TestCase
             ->set('data.file', $file)
             ->set('data.structured_data', true)
             ->call('saveArchive')
-            ->assertHasErrors(['data.file']);
+            ->assertHasNoErrors();
 
-        $this->assertDatabaseCount('arsip_asli', 0);
+        $archive = ArsipAsli::query()->sole();
+        $this->assertSame('pending', $archive->scan_status);
+        Queue::assertPushed(
+            ImportArchiveRegister::class,
+            fn (ImportArchiveRegister $job): bool => $job->archiveId === $archive->id,
+        );
+
+        (new ImportArchiveRegister($archive->id))->handle(
+            app(ArchiveRegisterSpreadsheetReader::class),
+            app(ArchiveRegisterImporter::class),
+        );
+
+        $this->assertSame('failed', $archive->fresh()->scan_status);
         $this->assertDatabaseCount('data_terpilah', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('arsip'));
-        Queue::assertNothingPushed();
+        Storage::disk('local')->assertExists($archive->file_path);
     }
 
     public function test_structured_import_cannot_be_selected_for_pdf_files(): void
@@ -294,6 +388,7 @@ class UploadArchiveTest extends TestCase
         ], null, 'B3');
         $sheet->fromArray([
             ['1', '0211', null, 'BKSDA DKI/2026', 'Perencanaan Tahunan', 'Laporan', 'Asli', '2021', '2', 'Berkas', 'Baik', 'Box A', 'TETAP'],
+            ['2', '0212', null, 'BKSDA DKI/2026', 'Perencanaan Bulanan', 'Laporan', 'Asli', '2021', '1', 'Berkas', 'Baik', 'Box B', null],
         ], null, 'B5');
 
         try {
@@ -307,6 +402,60 @@ class UploadArchiveTest extends TestCase
 
             if (! \is_string($contents)) {
                 throw new \RuntimeException('Tidak dapat membaca register hasil pengujian.');
+            }
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+
+        return UploadedFile::fake()->createWithContent($filename, $contents);
+    }
+
+    private function createBksdaArchiveRegisterUpload(string $filename): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'parido-test-bksda-register-');
+
+        if (! \is_string($path)) {
+            throw new \RuntimeException('Tidak dapat membuat file register BKSDA untuk pengujian.');
+        }
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            [
+                'NO. URUT',
+                'NO.',
+                'TAHUN',
+                'UNIT KERJA',
+                'KODE KLASIFIKASI',
+                'INDEKS',
+                'ISI RINGKAS',
+                'TGL',
+                'TK. PERKEMBANGAN',
+                'KEADAAN',
+                'JUMLAH',
+                'NO. BOKS',
+                'TEMPAT SIMPAN',
+            ],
+            [99, null, null, 'BKSDA JAKARTA', null, null, null, null, null, 'Baik', null, null, 'Ruang Arsip BKSDA Jakarta'],
+            [2, '00002/KSDA DKI/26', 2020, 'BKSDA JAKARTA', 'OTL 2,5', null, null, null, 'copy', 'Baik', '2 Lembar', 'BOKS 2', 'Ruang Arsip BKSDA Jakarta'],
+            [1, '00001/KSDA DKI/26', 2019, 'BKSDA JAKARTA', 'OTL 2,5', 'Surat Tugas', 'Untuk kegiatan monitoring', 'Desember 2019', 'copy', 'Baik', '1 Lembar', 'BOKS 1', 'Ruang Arsip BKSDA Jakarta'],
+        ], null, 'A4');
+
+        try {
+            $writer = match (mb_strtolower(pathinfo($filename, PATHINFO_EXTENSION))) {
+                'xls' => new Xls($spreadsheet),
+                'xlsx' => new Xlsx($spreadsheet),
+                default => throw new \InvalidArgumentException('Ekstensi register BKSDA pengujian tidak didukung.'),
+            };
+            $writer->save($path);
+            $contents = file_get_contents($path);
+
+            if (! \is_string($contents)) {
+                throw new \RuntimeException('Tidak dapat membaca register BKSDA hasil pengujian.');
             }
         } finally {
             $spreadsheet->disconnectWorksheets();

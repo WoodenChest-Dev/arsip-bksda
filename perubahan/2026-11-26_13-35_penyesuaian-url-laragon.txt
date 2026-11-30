@@ -1,0 +1,6 @@
+Waktu: 26-11-2026 13:35 WIB
+File yang diubah:
+- .env
+- perubahan/2026-11-26_13-35_penyesuaian-url-laragon.txt
+Ringkasan Perubahan: Mengubah APP_URL dari http://localhost:8000 menjadi http://arsip-bksda-main.test agar sesuai dengan virtual host Laragon.
+Alasan: Aplikasi berjalan melalui Apache Laragon pada domain .test, bukan server artisan di port 8000.

@@ -1,0 +1,8 @@
+Waktu: 30-11-2026 11:25 WIB
+File yang diubah:
+- app/Filament/Resources/DataTerpilahResource.php
+- app/Filament/Resources/DataTerpilahResource/Pages/ListDataTerpilahs.php
+- tests/Feature/ArchiveManagementResourceTest.php
+- perubahan/2026-11-30_11-25_quick-filter-tabel-arsip.txt
+Ringkasan Perubahan: Menambahkan Quick Filter tab Semua Arsip, Lengkap, Data Belum Lengkap, dan Perlu Verifikasi OCR. Menambahkan filter lanjutan berdasarkan Tahun, No. Boks, Kode Klasifikasi, Status Arsip, dan Pengunggah.
+Alasan: Memenuhi kebutuhan navigasi cepat dan penyaringan data operasional pada tabel Data Terpilah sesuai PRD v2.0.

@@ -8,6 +8,7 @@ use App\Models\DataTerpilah;
 use App\Services\Ai\AiProviderPool;
 use App\Services\Archives\ArchiveRegisterImporter;
 use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
+use App\Services\Archives\PdfScanEngineService;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -20,6 +21,10 @@ class ProcessArchiveExtraction implements ShouldBeEncrypted, ShouldQueue
 
     public int $tries = 3;
 
+    public bool $usedOcr = false;
+
+    public bool $forceAi = false;
+
     /**
      * @var array<int, int>
      */
@@ -27,7 +32,11 @@ class ProcessArchiveExtraction implements ShouldBeEncrypted, ShouldQueue
 
     public function __construct(
         public readonly int $archiveId,
+        bool $usedOcr = false,
+        bool $forceAi = false,
     ) {
+        $this->usedOcr = $usedOcr;
+        $this->forceAi = $forceAi;
         $this->onQueue('ai-processing');
     }
 
@@ -35,14 +44,36 @@ class ProcessArchiveExtraction implements ShouldBeEncrypted, ShouldQueue
         AiProviderPool $providerPool,
         ArchiveRegisterSpreadsheetReader $spreadsheetReader,
         ArchiveRegisterImporter $spreadsheetImporter,
+        PdfScanEngineService $pdfScanEngine,
     ): void {
         $archive = ArsipAsli::query()->findOrFail($this->archiveId);
-        $spreadsheetRecords = $spreadsheetReader->read($archive);
 
-        if ($spreadsheetRecords !== null) {
-            $spreadsheetImporter->import($archive, $spreadsheetRecords);
+        if (! $this->forceAi) {
+            $spreadsheetRecords = $spreadsheetReader->read($archive);
 
-            return;
+            if ($spreadsheetRecords !== null) {
+                $spreadsheetImporter->import($archive, $spreadsheetRecords);
+
+                return;
+            }
+
+            if (mb_strtolower(pathinfo($archive->file_name_original, PATHINFO_EXTENSION)) === 'pdf') {
+                $localRecord = $pdfScanEngine->parseText(
+                    (string) $archive->teks_mentah,
+                    $pdfScanEngine->countPages($archive),
+                    $this->usedOcr ? 'Tesseract OCR' : 'Regex Lokal',
+                    $this->usedOcr,
+                );
+
+                if ($localRecord['kode_arsip'] !== null && $localRecord['isi_ringkas'] !== null) {
+                    $archive->update([
+                        'hasil_pemindaian' => [$localRecord],
+                        'scan_status' => 'success',
+                    ]);
+
+                    return;
+                }
+            }
         }
 
         $examples = DataTerpilah::query()
@@ -84,9 +115,14 @@ class ProcessArchiveExtraction implements ShouldBeEncrypted, ShouldQueue
             ->all();
 
         $result = $providerPool->extract(new AiExtractionRequest((string) $archive->teks_mentah, $examples));
+        $records = array_map(fn (array $record): array => [
+            ...$record,
+            'sumber_ekstraksi' => 'AI Fallback',
+            'butuh_verifikasi' => $this->usedOcr || (bool) ($record['butuh_verifikasi'] ?? false),
+        ], $result->records);
 
         $archive->update([
-            'hasil_pemindaian' => $result->records,
+            'hasil_pemindaian' => $records,
             'scan_status' => 'success',
         ]);
     }

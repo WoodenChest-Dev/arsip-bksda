@@ -1,0 +1,23 @@
+Waktu: 27 November 2026, 13:02
+File yang diubah:
+- app/Filament/Pages/ReviewArchive.php
+- app/Jobs/ProcessArchiveExtraction.php
+- resources/views/filament/pages/review-archive.blade.php
+- tests/Feature/ReviewArchiveTest.php
+- tests/Feature/ProcessArchiveExtractionTest.php
+
+Ringkasan Perubahan:
+- Menambahkan tombol "Rapikan dengan AI" di halaman tinjau PDF yang sudah selesai dipindai, dimiliki pengguna, belum disimpan, dan memiliki teks hasil ekstraksi.
+- Aksi memvalidasi ulang kepemilikan dan status arsip, menandai pemrosesan pending, lalu mengirim job terenkripsi ke antrean.
+- Job manual melewati parser lokal agar AI benar-benar dijalankan; hasil diberi sumber "AI Fallback" dan tetap memerlukan verifikasi bila arsip berasal dari OCR.
+- Sumber ekstraksi dipertahankan pada hasil review dan disimpan bersama data terpilah.
+
+Alasan:
+Melengkapi opsi fallback AI manual yang disebutkan pada PRD Tahap 2 tanpa mengubah tata letak Split-Screen Tahap 3.
+
+Validasi:
+- 41 tes terkait unggah, ekstraksi PDF/OCR, fallback AI, dan review lulus dengan 201 assertions.
+- Laravel Pint lulus.
+- Halaman web lokal merespons HTTP 200.
+- Baris Excel yang tidak lengkap tetap dilewati sesuai arahan pengguna.
+- Perhitungan JRA tetap ditunda karena belum ada jadwal retensi resmi.

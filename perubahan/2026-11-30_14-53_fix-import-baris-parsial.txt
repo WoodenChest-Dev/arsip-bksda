@@ -1,0 +1,8 @@
+Waktu: 30-11-2026 14:53 WIB
+File yang diubah:
+- app/Services/Archives/ArchiveRegisterSpreadsheetReader.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-30_14-53_fix-import-baris-parsial.txt
+Ringkasan Perubahan: Import BKSDA melewati baris yang hanya berisi nomor/default template, namun tetap menyimpan baris dengan metadata arsip/metadata fisik walau tahun atau isi ringkas kosong. is_lengkap kini false saat ISI RINGKAS kosong; keadaan dan tempat simpan kosong menggunakan default BKSDA.
+Alasan: Memenuhi PRD untuk melacak arsip fisik yang belum lengkap tanpa mengimpor ratusan baris template kosong.
+Validasi: Full suite 100 tes / 500 assertions lulus; Pint lulus.

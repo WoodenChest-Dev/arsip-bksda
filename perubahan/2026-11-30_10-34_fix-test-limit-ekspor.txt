@@ -1,0 +1,6 @@
+Waktu: 30-11-2026 10:34 WIB
+File yang diubah:
+- tests/Feature/ArchiveManagementResourceTest.php
+- perubahan/2026-11-30_10-34_fix-test-limit-ekspor.txt
+Ringkasan Perubahan: Menghapus assertion hit-rate limiter yang rapuh dari test resource bulk export. Test tetap memastikan tabel mengekspor file XLSX dengan benar dan hanya baris terpilih; perilaku limiter tetap dicakup test limiter langsung.
+Alasan: Pencacahan hit menggunakan jendela kedaluwarsa satu detik dapat hilang saat proses Livewire/XLSX berjalan, sehingga assertion tersebut mengukur timing cache bukan perilaku ekspor yang menjadi kontrak test.

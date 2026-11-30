@@ -1,6 +1,6 @@
 <x-filament-panels::page>
-    <p class="mb-4 rounded-lg bg-warning-50 p-4 text-sm text-warning-700 dark:bg-warning-400/10 dark:text-warning-400">
-        Berkas yang tidak ditandai terstruktur hanya akan disimpan, tanpa pemindaian AI. Setelah mengunggahnya, masukkan datanya secara manual melalui halaman Data Terpilah. Centang pilihan terstruktur hanya untuk XLS/XLSX register dengan kolom yang rapi.
+    <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+        Butuh petunjuk? Klik ikon tanda tanya di bawah sidebar.
     </p>
 
     <x-filament-panels::form wire:submit="saveArchive">
@@ -33,6 +33,8 @@
 
                     @if ($archive->data_terpilah_count > 0)
                         <span class="text-sm text-success-600 dark:text-success-400">Data sudah disimpan</span>
+                    @elseif ($archive->scan_status === 'pending')
+                        <span class="text-sm text-warning-600 dark:text-warning-400">Tunggu pemindaian selesai</span>
                     @elseif ((int) $archive->uploader_id === (int) auth()->id() && $archive->hasil_pemindaian !== null)
                         <x-filament::button
                             :href="\App\Filament\Pages\ReviewArchive::getUrl(['archive' => $archive])"

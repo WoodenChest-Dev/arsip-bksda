@@ -1,0 +1,7 @@
+Waktu: 26-11-2026 14:03 WIB
+File yang diubah:
+- app/Filament/Pages/UploadArchive.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_14-03_fix-xlsx-mime-upload.txt
+Ringkasan Perubahan: Menambahkan pemetaan MIME eksplisit untuk PDF, XLS, dan XLSX pada komponen unggah agar validasi frontend mengenali spreadsheet berdasarkan ekstensi.
+Alasan: File XLSX yang MIME-nya dilaporkan berbeda oleh browser sebelumnya ditolak sebagai tipe berkas tidak valid. Validasi isi berkas di server tetap dipertahankan.

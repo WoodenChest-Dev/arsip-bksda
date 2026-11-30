@@ -1,0 +1,14 @@
+Waktu: 30-11-2026 14:50 WIB
+File yang diubah:
+- app/Services/Archives/ArchiveRetentionService.php
+- app/Services/Archives/PdfScanEngineService.php
+- app/Services/Archives/ArchiveRegisterSpreadsheetReader.php
+- app/Filament/Pages/ReviewArchive.php
+- app/Filament/Resources/DataTerpilahResource.php
+- tests/Feature/ArchiveRetentionServiceTest.php
+- tests/Feature/PdfScanEngineServiceTest.php
+- tests/Feature/ReviewArchiveTest.php
+- perubahan/2026-11-30_14-50_klasifikasi-status-jra.txt
+Ringkasan Perubahan: Menghitung status berdasarkan tahun berjalan. Aktif untuk tahun sekarang hingga 6 tahun sebelumnya; Inaktif untuk 3 tahun sebelum rentang Aktif; Usul Musnah untuk tahun lebih lama. Tahun tidak diketahui aman ditandai Inaktif. Status diterapkan pada ekstraksi PDF, import register, review, dan input manual.
+Alasan: Memenuhi aturan retensi JRA yang dikonfirmasi pengguna tanpa menggunakan ambang asumsi.
+Validasi: 38 tes / 241 assertions lulus; Pint lulus.

@@ -1,0 +1,7 @@
+Waktu: 26-11-2026 14:06 WIB
+File yang diubah:
+- app/Filament/Pages/UploadArchive.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_14-06_perbaikan-filter-filepond.txt
+Ringkasan Perubahan: Mengatur tipe file MIME eksplisit pada FilePond dan mempertahankan pemetaan MIME berdasarkan ekstensi untuk PDF, XLS, dan XLSX.
+Alasan: Pemetaan ekstensi saja belum menetapkan daftar tipe MIME yang dibandingkan FilePond, sehingga berkas XLSX tetap ditolak di browser.

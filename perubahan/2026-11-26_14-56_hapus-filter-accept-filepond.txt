@@ -1,0 +1,7 @@
+Waktu: 26-11-2026 14:56 WIB
+File yang diubah:
+- app/Filament/Pages/UploadArchive.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-11-26_14-56_hapus-filter-accept-filepond.txt
+Ringkasan Perubahan: Menghapus atribut HTML accept dari komponen unggah supaya Filament tidak mengubah ekstensi menjadi filter tipe MIME FilePond.
+Alasan: FilePond memetakan atribut accept ke acceptedFileTypes, sehingga XLSX tetap ditolak di browser walaupun validasi MIME eksplisit telah dihapus. Validasi ekstensi, ukuran, dan isi berkas tetap aktif di server.

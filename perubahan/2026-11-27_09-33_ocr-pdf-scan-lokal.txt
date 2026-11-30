@@ -1,0 +1,32 @@
+Waktu: 27 November 2026, 09:33
+File yang diubah:
+- app/DataTransferObjects/Archives/ArchiveTextExtractionResult.php
+- app/Services/Archives/ArchiveTextExtractor.php
+- app/Services/Archives/PdfScanEngineService.php
+- app/Jobs/ExtractArchiveText.php
+- app/Jobs/ProcessArchiveExtraction.php
+- config/services.php
+- .env.example
+- .env (konfigurasi lokal Laragon)
+- tests/Feature/ArchiveTextExtractionTest.php
+- tests/Feature/ProcessArchiveExtractionTest.php
+
+Ringkasan Perubahan:
+- Menambahkan OCR lokal untuk PDF yang teks digitalnya kosong atau kurang dari ambang 30 karakter.
+- Poppler merender seluruh halaman PDF menjadi gambar sementara; Tesseract membaca setiap halaman menggunakan bahasa Indonesia.
+- Teks hasil OCR tetap disimpan terenkripsi, diteruskan ke parser arsip lokal, dan ditandai sebagai "Tesseract OCR" serta perlu verifikasi operator.
+- Menambahkan konfigurasi path program OCR, direktori data bahasa, ambang teks, waktu proses, dan pengujian untuk jalur digital, OCR, serta kegagalan ekstraksi.
+- Tesseract 5.4.0.20240606, data bahasa Indonesia, dan Poppler 26.09.0 telah tersedia dan diuji di mesin ini.
+
+Alasan:
+Mengaktifkan pemindaian arsip PDF hasil scan secara lokal sesuai Tahap 2 PRD, tanpa mengirim dokumen ke layanan AI untuk OCR. PDF yang teks digitalnya cukup tetap memakai jalur ekstraksi sebelumnya.
+
+Validasi:
+- 17 tes terkait ekstraksi, OCR, antrean, dan parser lulus dengan 61 assertions.
+- Laravel Pint lulus.
+- Tesseract berhasil membaca citra uji sebagai "SURAT TUGAS BKSDA".
+- Uji end-to-end PDF gambar sementara melalui service Laravel menghasilkan teks "SURAT TUGAS BKSDA" dengan sumber "Tesseract OCR".
+- Suite penuh: 89 tes lulus; 1 tes pembatasan ekspor gagal pada eksekusi gabungan, tetapi lulus saat file tes dijalankan sendiri.
+- Setelah MySQL Laragon dinyalakan oleh pengguna, halaman unggah merespons HTTP 200 dan worker antrean berjalan (PID 19732).
+
+Pembaruan validasi: 27 November 2026, 09:43.

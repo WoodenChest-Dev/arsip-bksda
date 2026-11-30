@@ -1,0 +1,9 @@
+Waktu: 30-11-2026 14:55 WIB
+File yang diubah:
+- app/Console/Commands/RefreshArchiveRetentionStatuses.php
+- bootstrap/app.php
+- tests/Feature/RefreshArchiveRetentionStatusesTest.php
+- perubahan/2026-11-30_14-55_refresh-jra-arsip-lama.txt
+Ringkasan Perubahan: Menambahkan perintah `php artisan arsip:refresh-retention-statuses` untuk menghitung ulang status JRA per 500 baris, menggunakan `tahun` dan fallback `kurun_waktu` empat digit untuk data legacy. Perintah hanya mengubah status yang berbeda dan aman dijalankan ulang.
+Alasan: Memperbarui status JRA pada arsip yang sudah tersimpan sekaligus menyediakan perintah pemutakhiran berkala.
+Validasi: 101 tes / 508 assertions lulus; Pint lulus. Pada database aplikasi, 624 baris diperiksa dan 624 status diperbarui; eksekusi ulang memeriksa 624 dan mengubah 0.

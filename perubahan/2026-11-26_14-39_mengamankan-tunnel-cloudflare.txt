@@ -1,0 +1,6 @@
+Waktu: 26-11-2026 14:39 WIB
+File yang diubah:
+- .env
+- perubahan/2026-11-26_14-39_mengamankan-tunnel-cloudflare.txt
+Ringkasan Perubahan: Menonaktifkan APP_DEBUG untuk aplikasi yang diakses melalui Cloudflare Tunnel publik.
+Alasan: Mencegah detail error internal aplikasi ditampilkan kepada pengunjung tunnel.

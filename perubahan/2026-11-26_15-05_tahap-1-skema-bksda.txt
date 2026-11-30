@@ -1,0 +1,8 @@
+Waktu: 26-11-2026 15:05 WIB
+File yang diubah:
+- database/migrations/2026_11_26_150500_add_bksda_standard_fields_to_data_terpilah.php
+- app/Models/DataTerpilah.php
+- tests/Feature/BksdaSchemaMigrationTest.php
+- perubahan/2026-11-26_15-05_tahap-1-skema-bksda.txt
+Ringkasan Perubahan: Menambahkan kolom metadata standar BKSDA yang belum tersedia, memperbarui mass assignment dan cast model, serta menguji keberadaan kolom, kompatibilitas kolom lama, dan nilai default.
+Alasan: Menyelesaikan Tahap 1 PRD v2 secara aditif agar skema siap dipakai parser dan UI tahap berikutnya tanpa menghapus atau mengganti data yang sudah berjalan.

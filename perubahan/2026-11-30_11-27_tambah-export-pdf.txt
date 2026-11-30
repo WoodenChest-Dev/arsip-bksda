@@ -1,0 +1,12 @@
+Waktu: 30-11-2026 11:27 WIB
+File yang diubah:
+- composer.json
+- composer.lock
+- app/Services/Archives/SelectedArchiveDataExporter.php
+- app/Filament/Resources/DataTerpilahResource.php
+- resources/views/exports/archive-data-pdf.blade.php
+- tests/Feature/SelectedArchiveDataExporterTest.php
+- tests/Feature/ArchiveManagementResourceTest.php
+- perubahan/2026-11-30_11-27_tambah-export-pdf.txt
+Ringkasan Perubahan: Menambahkan dependency Dompdf dan aksi bulk Export to PDF. PDF dibuat landscape berisi kop BKSDA, watermark, tanggal ekspor, serta 13 kolom daftar arsip. Test memastikan output diawali header PDF.
+Alasan: Memenuhi kebutuhan Custom Export PDF pada PRD v2.0.

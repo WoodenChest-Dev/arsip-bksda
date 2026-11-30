@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -25,18 +26,65 @@ class ArchiveTextExtractionTest extends TestCase
     public function test_it_extracts_text_from_a_pdf_archive(): void
     {
         Storage::fake('local');
+        Process::fake();
         $path = 'arsip/uji.pdf';
-        Storage::disk('local')->put($path, $this->minimalPdf('Isi PDF untuk arsip'));
+        Storage::disk('local')->put($path, $this->minimalPdf('Isi PDF digital yang cukup panjang untuk tidak memerlukan OCR'));
         $archive = $this->createArchive('uji.pdf', $path, 'application/pdf');
 
         $text = app(ArchiveTextExtractor::class)->extract($archive);
 
-        $this->assertStringContainsString('Isi PDF untuk arsip', $text);
+        $this->assertStringContainsString('Isi PDF digital yang cukup panjang untuk tidak memerlukan OCR', $text);
+        Process::assertNothingRan();
+    }
+
+    public function test_it_uses_indonesian_ocr_when_a_pdf_has_no_extractable_text(): void
+    {
+        Storage::fake('local');
+        config([
+            'services.archive_ocr.tesseract_binary' => 'C:\\tools\\tesseract.exe',
+            'services.archive_ocr.tessdata_dir' => 'C:\\data\\tessdata',
+            'services.archive_ocr.pdftoppm_binary' => 'C:\\tools\\pdftoppm.exe',
+            'services.archive_ocr.minimum_text_chars' => 30,
+        ]);
+        Process::fake(function ($process) {
+            if (str_contains($process->command[0], 'pdftoppm')) {
+                file_put_contents($process->command[5].'-1.png', 'fake image');
+
+                return Process::result();
+            }
+
+            return Process::result('SURAT TUGAS hasil OCR bahasa Indonesia');
+        });
+
+        $path = 'arsip/hasil-scan.pdf';
+        Storage::disk('local')->put($path, $this->minimalPdf(''));
+        $archive = $this->createArchive('hasil-scan.pdf', $path, 'application/pdf');
+
+        Queue::fake();
+        (new ExtractArchiveText($archive->id))->handle(app(ArchiveTextExtractor::class));
+
+        $this->assertStringContainsString(
+            'SURAT TUGAS hasil OCR bahasa Indonesia',
+            $archive->fresh()->teks_mentah,
+        );
+        Queue::assertPushed(ProcessArchiveExtraction::class, fn (ProcessArchiveExtraction $job): bool => $job->usedOcr);
+        Process::assertRan(fn ($process): bool => str_contains($process->command[0], 'pdftoppm'));
+        Process::assertRan(fn ($process): bool => str_contains($process->command[0], 'tesseract')
+            && \in_array('ind', $process->command, true)
+            && \in_array('C:\\data\\tessdata', $process->command, true));
     }
 
     public function test_it_reports_pdfs_without_extractable_text_instead_of_silently_succeeding(): void
     {
         Storage::fake('local');
+        config(['services.archive_ocr.minimum_text_chars' => 1000]);
+        Process::fake(function ($process) {
+            if (str_contains($process->command[0], 'pdftoppm')) {
+                file_put_contents($process->command[5].'-1.png', 'fake image');
+            }
+
+            return Process::result();
+        });
         $path = 'arsip/kosong.pdf';
         Storage::disk('local')->put($path, $this->minimalPdf(''));
         $archive = $this->createArchive('kosong.pdf', $path, 'application/pdf');
@@ -88,6 +136,8 @@ class ArchiveTextExtractionTest extends TestCase
     {
         Storage::fake('local');
         Queue::fake();
+        config(['services.archive_ocr.minimum_text_chars' => 10]);
+        Process::fake();
         $path = 'arsip/uji.pdf';
         Storage::disk('local')->put($path, $this->minimalPdf('Teks rahasia arsip'));
         $archive = $this->createArchive('uji.pdf', $path, 'application/pdf');
