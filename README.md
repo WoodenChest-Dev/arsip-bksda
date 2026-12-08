@@ -1,66 +1,170 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ARSIP-BKSDA
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web untuk mengelola arsip BKSDA: mengunggah dokumen, membaca PDF dan register Excel, meninjau hasil ekstraksi, mengelola metadata arsip, serta mengekspor data.
 
-## About Laravel
+## Fitur
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Login dan dashboard ringkasan arsip.
+- Unggah PDF, XLS, dan XLSX dengan validasi format berkas.
+- Ekstraksi teks PDF digital dan OCR lokal untuk PDF hasil pindai menggunakan Tesseract bahasa Indonesia.
+- Impor register BKSDA dari Excel, termasuk pemrosesan melalui antrean.
+- Pratinjau dokumen dan formulir review dalam satu halaman; hasil OCR dapat ditandai untuk verifikasi.
+- Pemrosesan ulang dengan AI sebagai opsi manual. Kredensial AI dikelola dari menu **Pengaturan Sistem → Kredensial AI**.
+- Metadata standar BKSDA, filter arsip, klasifikasi retensi JRA, dan ekspor Excel/PDF.
+- Panduan penggunaan di dalam aplikasi.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Persyaratan
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Panduan ini menggunakan Ubuntu/Debian sebagai laptop server.
 
-## Learning Laravel
+- PHP 8.2 atau lebih baru dan ekstensi PDO SQLite.
+- Composer 2.
+- Node.js 18 atau lebih baru dan npm.
+- Tesseract OCR beserta data bahasa Indonesia (`ind`).
+- Poppler (`pdftoppm`) untuk mengubah halaman PDF menjadi gambar OCR.
+- Git.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Laptop lain yang membuka aplikasi cukup memiliki browser dan terhubung ke jaringan yang sama; PHP dan database hanya dipasang di laptop server.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Instalasi baru di laptop server
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 1. Pasang dependensi sistem
 
-## Laravel Sponsors
+```bash
+sudo apt update
+sudo apt install -y git curl unzip composer nodejs npm \
+  php-cli php-mbstring php-xml php-curl php-sqlite3 php-zip php-gd php-bcmath php-intl \
+  tesseract-ocr tesseract-ocr-ind poppler-utils
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Pastikan alat OCR tersedia dan Tesseract menampilkan bahasa `ind`:
 
-### Premium Partners
+```bash
+php -v
+composer --version
+node --version
+tesseract --list-langs
+pdftoppm -v
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+### 2. Ambil kode dan pasang dependensi aplikasi
 
-## Contributing
+```bash
+git clone --branch update/arsip-bksda-nov-2026 \
+  https://github.com/WoodenChest-Dev/arsip-bksda.git arsip-bksda
+cd arsip-bksda
+composer install --no-interaction
+npm ci
+npm run build
+cp .env.example .env
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 3. Atur lingkungan lokal
 
-## Code of Conduct
+Buat database SQLite:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+touch database/database.sqlite
+pwd
+```
 
-## Security Vulnerabilities
+Edit `.env`. Ganti `<IP-LAPTOP-SERVER>` dengan alamat IPv4 laptop server dan `<PATH-PROYEK>` dengan lokasi absolut dari perintah `pwd`.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```dotenv
+APP_ENV=local
+APP_DEBUG=false
+APP_URL=http://<IP-LAPTOP-SERVER>:8000
 
-## License
+DB_CONNECTION=sqlite
+DB_DATABASE=<PATH-PROYEK>/database/database.sqlite
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+SESSION_DRIVER=file
+CACHE_STORE=file
+QUEUE_CONNECTION=database
+```
+
+Kemudian buat application key, tabel database, dan akun operator:
+
+```bash
+php artisan key:generate
+php artisan migrate --force
+php artisan make:filament-user
+```
+
+Ikuti prompt untuk membuat email dan kata sandi operator. Jangan jalankan `php artisan db:seed` pada server yang akan dipakai bersama: seeder bawaan membuat akun demo dengan kata sandi yang tidak aman.
+
+### 4. Jalankan aplikasi dan antrean
+
+Buka dua terminal di folder proyek. Biarkan keduanya tetap berjalan.
+
+Terminal pertama — worker untuk impor dan ekstraksi latar belakang:
+
+```bash
+php artisan queue:work --queue=file-extraction,ai-processing,default --tries=1
+```
+
+Terminal kedua — server web yang dapat menerima koneksi dari jaringan lokal:
+
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Untuk melihat alamat IPv4 server:
+
+```bash
+hostname -I
+```
+
+Izinkan koneksi TCP port `8000` hanya dari jaringan lokal melalui firewall. Contoh jika subnet Wi-Fi adalah `192.168.100.0/24`:
+
+```bash
+sudo ufw allow from 192.168.100.0/24 to any port 8000 proto tcp
+```
+
+Sesuaikan subnet dengan jaringan yang digunakan. Jangan membuka port ini ke internet publik.
+
+## Mengakses dari laptop lain
+
+1. Sambungkan laptop client ke Wi-Fi/LAN yang sama dengan laptop server.
+2. Buka browser dan kunjungi `http://<IP-LAPTOP-SERVER>:8000/admin`.
+3. Login menggunakan akun operator yang dibuat dengan `php artisan make:filament-user`.
+
+Contoh: jika alamat IPv4 laptop server `192.168.100.76`, buka `http://192.168.100.76:8000/admin`. Alamat IP dapat berubah saat laptop tersambung ulang ke jaringan; jalankan `hostname -I` lagi bila aplikasi tidak dapat diakses.
+
+Pastikan laptop server tidak tidur dan kedua perintah (`queue:work` dan `artisan serve`) tetap berjalan. Jika server hanya perlu digunakan pada laptop itu sendiri, gunakan `http://127.0.0.1:8000/admin`.
+
+## Cara menggunakan aplikasi
+
+1. Login, lalu buka **Unggah Arsip**.
+2. Unggah PDF untuk ekstraksi teks/OCR atau pilih impor register untuk berkas XLS/XLSX.
+3. Tunggu status antrean selesai. Jika status tetap **Pending**, pastikan worker `queue:work` aktif.
+4. Buka hasil review, periksa pratinjau dokumen dan metadata, lalu koreksi atau tandai bagian yang perlu verifikasi.
+5. Simpan hasil. Kelola arsip dan filter data melalui **Data Terpilah**; ekspor baris terpilih ke Excel atau PDF.
+6. Untuk menggunakan fallback AI, tambahkan kredensial provider melalui menu **Kredensial AI** terlebih dahulu.
+
+## Pembaruan kode
+
+Setelah mengambil perubahan terbaru:
+
+```bash
+composer install --no-interaction
+npm ci
+npm run build
+php artisan migrate --force
+```
+
+Mulai ulang server web dan worker queue setelah pembaruan. Jangan mengganti `APP_KEY` pada instalasi yang sudah menyimpan data terenkripsi.
+
+## Backup dan keamanan
+
+- Backup database `database/database.sqlite` dan berkas arsip privat di `storage/app/private` secara berkala.
+- Gunakan kata sandi kuat dan jangan bagikan akun operator.
+- `APP_DEBUG` harus tetap `false` saat aplikasi diakses perangkat lain.
+- Server `artisan serve` ditujukan untuk pengembangan/jaringan lokal tepercaya, bukan hosting internet publik. Untuk akses publik, gunakan deployment Laravel dengan web server, HTTPS, worker terkelola, firewall, dan database yang dikelola dengan aman.
+- Jangan mengunggah `.env`, kredensial AI, database, atau berkas arsip ke repositori.
+
+## Pengujian
+
+```bash
+php artisan test
+```
