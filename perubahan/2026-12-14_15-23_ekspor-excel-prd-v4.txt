@@ -1,0 +1,15 @@
+Waktu: 2026-12-14 15:23 WIB
+File yang diubah:
+- app/Services/Archives/SelectedArchiveDataExporter.php
+- tests/Feature/SelectedArchiveDataExporterTest.php
+- prd_v4_format_table_excel_arsip_bksda.md
+- perubahan/2026-12-14_15-23_ekspor-excel-prd-v4.txt
+
+Ringkasan Perubahan:
+- Ekspor Excel mengikuti layout workbook acuan di kolom B:O, termasuk merge judul B1:N1 dan B2:N2, merge header dan nomor header, warna kuning, lebar kolom, orientasi, margin, serta pengulangan baris header.
+- Memetakan nilai arsip ke sel referensi dan mempertahankan nilai masukan sebagai teks agar formula tidak dieksekusi.
+- Memperbarui test untuk memeriksa pemetaan sel, merge, warna, teks, dan pengaturan cetak.
+- Mengoreksi PRD agar selaras dengan workbook sumber yang diperiksa langsung.
+
+Alasan:
+Memastikan hasil ekspor sama dengan tabel workbook referensi dan menghindari asumsi layout yang tidak sesuai, termasuk merge judul dan nomor header.

@@ -1,0 +1,15 @@
+Waktu: 2026-12-14 15:26 WIB
+File yang diubah:
+- app/Services/Archives/SelectedArchiveDataExporter.php
+- resources/views/exports/archive-data-pdf.blade.php
+- tests/Feature/SelectedArchiveDataExporterTest.php
+- perubahan/2026-12-14_15-26_ekspor-pdf-prd-v4.txt
+
+Ringkasan Perubahan:
+- Mengganti tabel PDF lama dengan layout arsip v4: judul, 11 header logis pada 14 kolom fisik, merge nomor arsip/jumlah, baris nomor kolom, dan header kuning.
+- Memetakan field PDF ke `nomor_berkas`, `nomor_arsip`, `kode_klasifikasi`, `indeks`, `jenis_series_arsip`, dan field tabel v4 lain.
+- Menyesuaikan proporsi kolom, orientasi A4 landscape, dan pengulangan header saat tabel berlanjut ke halaman berikutnya.
+- Menambah verifikasi isi dan jumlah sel pada HTML PDF yang dirender, serta tetap menguji bahwa berkas PDF valid.
+
+Alasan:
+Menyamakan struktur PDF export dengan workbook referensi dan memastikan data v4 tidak kembali memakai kolom lama seperti `Isi Ringkas` atau `Tempat Simpan`.

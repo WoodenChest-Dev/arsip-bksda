@@ -2,73 +2,87 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>Daftar Arsip BKSDA Jakarta</title>
+    <title>Daftar Arsip Inaktif Usul Musnah</title>
     <style>
-        @page { margin: 14mm 10mm 12mm 10mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 7px; color: #111827; }
-        .watermark {
-            position: fixed;
-            top: 42%;
-            left: 19%;
-            transform: rotate(-35deg);
-            color: rgba(16, 185, 129, 0.10);
-            font-size: 46px;
-            font-weight: bold;
-            letter-spacing: 4px;
-            z-index: -1;
-        }
-        .kop { text-align: center; border-bottom: 2px solid #111827; padding-bottom: 6px; margin-bottom: 8px; }
-        .kop h1 { margin: 0; font-size: 14px; }
-        .kop p { margin: 2px 0 0; }
-        .meta { margin-bottom: 6px; }
+        @page { size: A4 landscape; margin: 8mm; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 6pt; color: #111827; }
+        .title, .subtitle { width: 94.7619%; text-align: center; font-size: 12pt; font-weight: bold; }
+        .title { margin-bottom: 2mm; }
+        .subtitle { margin-bottom: 3mm; }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        th { background: #d1fae5; }
-        th, td { border: 1px solid #374151; padding: 3px 2px; vertical-align: top; word-wrap: break-word; }
-        th { font-weight: bold; text-align: center; }
+        th, td { border: 0.4pt solid #000; padding: 1.5px 1px; vertical-align: middle; text-align: center; word-wrap: break-word; }
+        th { background-color: #ffcc00; font-size: 6pt; font-weight: bold; }
+        td { font-size: 6pt; }
+        td.series { text-align: left; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
     </style>
 </head>
 <body>
-    <div class="watermark">BKSDA JAKARTA</div>
-    <header class="kop">
-        <h1>BKSDA JAKARTA</h1>
-        <p>BALAI KONSERVASI SUMBER DAYA ALAM DKI JAKARTA</p>
-        <p><strong>DAFTAR ARSIP TERPILAH</strong></p>
-    </header>
-    <div class="meta">Tanggal ekspor: {{ $exportedAt }}</div>
+    <div class="title">DAFTAR ARSIP INAKTIF USUL MUSNAH TH 2026</div>
+    <div class="subtitle">BALAI KSDA JAKARTA</div>
     <table>
+        <colgroup>
+            <col style="width: 2.381%">
+            <col style="width: 2.294%">
+            <col style="width: 1.472%">
+            <col style="width: 5.455%">
+            <col style="width: 5.801%">
+            <col style="width: 12.165%">
+            <col style="width: 33.160%">
+            <col style="width: 7.316%">
+            <col style="width: 3.420%">
+            <col style="width: 1.991%">
+            <col style="width: 3.247%">
+            <col style="width: 3.810%">
+            <col style="width: 12.251%">
+            <col style="width: 5.238%">
+        </colgroup>
         <thead>
             <tr>
-                <th>No. Urut</th>
-                <th>No.</th>
-                <th>Tahun</th>
-                <th>Unit Kerja</th>
-                <th>Kode Klasifikasi</th>
-                <th>Indeks</th>
-                <th>Isi Ringkas</th>
-                <th>Tgl</th>
-                <th>TK. Perkembangan</th>
-                <th>Keadaan</th>
-                <th>Jumlah</th>
-                <th>No. Boks</th>
-                <th>Tempat Simpan</th>
+                <th>NO URUT</th>
+                <th colspan="3">NOMOR ARSIP</th>
+                <th>KODE KLASIFIKASI</th>
+                <th>INDEX</th>
+                <th>JENIS / SERIES ARSIP</th>
+                <th>TK PERKEMBANGAN</th>
+                <th>KURUN WAKTU</th>
+                <th colspan="2">JUMLAH</th>
+                <th>KONDISI</th>
+                <th>BOX</th>
+                <th>KETERANGAN NASIB AKHIR</th>
+            </tr>
+            <tr>
+                <th>1</th>
+                <th colspan="3">2</th>
+                <th>3</th>
+                <th>4</th>
+                <th>5</th>
+                <th>6</th>
+                <th>7</th>
+                <th colspan="2">8</th>
+                <th>9</th>
+                <th>10</th>
+                <th>11</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($records as $record)
                 <tr>
                     <td>{{ $record->no_urut }}</td>
-                    <td>{{ $record->nomor_berkas ?? $record->nomor_arsip }}</td>
-                    <td>{{ $record->tahun ?? $record->kurun_waktu }}</td>
-                    <td>{{ $record->unit_kerja ?: 'BKSDA Jakarta' }}</td>
+                    <td>{{ $record->nomor_berkas }}</td>
+                    <td></td>
+                    <td>{{ $record->nomor_arsip }}</td>
                     <td>{{ $record->kode_klasifikasi ?? $record->kode_arsip }}</td>
-                    <td>{{ $record->judul_arsip ?? $record->indeks }}</td>
-                    <td>{{ $record->isi_ringkas }}</td>
-                    <td>{{ $record->tanggal_arsip }}</td>
+                    <td>{{ $record->indeks ?? $record->judul_arsip }}</td>
+                    <td class="series">{{ $record->jenis_series_arsip ?? $record->uraian_informasi }}</td>
                     <td>{{ $record->tingkat_perkembangan }}</td>
-                    <td>{{ $record->keadaan ?: 'Baik' }}</td>
-                    <td>{{ $record->jumlah_fisik ?? $record->jumlah }}</td>
-                    <td>{{ $record->no_boks ?? $record->box }}</td>
-                    <td>{{ $record->tempat_simpan ?: 'Ruang Arsip BKSDA Jakarta' }}</td>
+                    <td>{{ $record->kurun_waktu ?? ($record->tahun === null ? '' : (string) $record->tahun) }}</td>
+                    <td>{{ $record->jumlah ?? $record->jumlah_fisik }}</td>
+                    <td>{{ $record->satuan }}</td>
+                    <td>{{ $record->kondisi ?? $record->keadaan }}</td>
+                    <td>{{ $record->box ?? $record->no_boks }}</td>
+                    <td>{{ $record->keterangan_nasib_akhir }}</td>
                 </tr>
             @endforeach
         </tbody>
