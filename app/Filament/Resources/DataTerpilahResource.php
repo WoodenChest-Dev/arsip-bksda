@@ -3,13 +3,11 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\DataTerpilahResource\Pages;
-use App\Filament\Tables\Columns\LayoutAwareToggleableTextColumn;
 use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
 use App\Services\Archives\ArchiveActionRateLimiter;
 use App\Services\Archives\ArchiveRetentionService;
 use App\Services\Archives\SelectedArchiveDataExporter;
-use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -17,9 +15,8 @@ use Filament\Resources\Resource;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Actions\BulkAction;
 use Filament\Tables\Actions\CreateAction;
-use Filament\Tables\Columns\Layout\Grid;
+use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -51,166 +48,147 @@ class DataTerpilahResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $toggleableColumn = fn (string $name): TextColumn => LayoutAwareToggleableTextColumn::make($name)
-            ->toggleable(isToggledHiddenByDefault: true)
-            ->visible(fn (HasTable $livewire): bool => ! $livewire->isTableColumnToggledHidden($name));
-        $mobileCardFieldAttributes = [
-            'class' => 'rounded-lg border border-gray-200 p-3 dark:border-white/10',
-        ];
-        $mobileField = fn (string $name, string $label, Closure $state): TextColumn => TextColumn::make('mobile_'.$name)
-            ->label($label)
-            ->state($state)
-            ->prefix($label.': ')
-            ->wrap()
-            ->extraAttributes($mobileCardFieldAttributes);
-        $desktopColumns = [
-            $toggleableColumn('no_urut')
-                ->label('No. urut')
-                ->visibleFrom('md')
-                ->sortable(),
-            TextColumn::make('nomor_berkas')
-                ->label('No.')
-                ->state(fn (DataTerpilah $record): ?string => $record->nomor_berkas ?? $record->nomor_arsip)
-                ->visibleFrom('md')
-                ->sortable()
-                ->wrap(),
-            TextColumn::make('tahun')
-                ->label('Tahun')
-                ->state(fn (DataTerpilah $record): ?string => $record->tahun === null ? $record->kurun_waktu : (string) $record->tahun)
-                ->visibleFrom('md')
-                ->sortable(),
-            $toggleableColumn('unit_kerja')
-                ->label('Unit kerja')
-                ->visibleFrom('md')
-                ->searchable()
-                ->wrap(),
-            TextColumn::make('kode_klasifikasi')
-                ->label('Kode klasifikasi')
-                ->state(fn (DataTerpilah $record): ?string => $record->kode_klasifikasi ?? $record->kode_arsip)
-                ->visibleFrom('md')
-                ->searchable()
-                ->wrap(),
-            TextColumn::make('judul_arsip')
-                ->label('Indeks')
-                ->state(fn (DataTerpilah $record): ?string => $record->judul_arsip ?? $record->indeks)
-                ->visibleFrom('md')
-                ->searchable()
-                ->wrap(),
-            TextColumn::make('isi_ringkas')
-                ->label('Isi ringkas')
-                ->visibleFrom('md')
-                ->limit(80)
-                ->wrap(),
-            TextColumn::make('tanggal_arsip')
-                ->label('Tanggal')
-                ->visibleFrom('md')
-                ->wrap(),
-            $toggleableColumn('tingkat_perkembangan')
-                ->label('Tk. perkembangan')
-                ->visibleFrom('md')
-                ->searchable()
-                ->wrap(),
-            $toggleableColumn('keadaan')
-                ->label('Keadaan')
-                ->state(fn (DataTerpilah $record): ?string => $record->keadaan ?? $record->kondisi)
-                ->visibleFrom('md')
-                ->searchable()
-                ->wrap(),
-            $toggleableColumn('jumlah_fisik')
-                ->label('Jumlah')
-                ->state(fn (DataTerpilah $record): ?string => $record->jumlah_fisik
-                    ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')))
-                ->visibleFrom('md')
-                ->wrap(),
-            TextColumn::make('no_boks')
-                ->label('No. Boks')
-                ->state(fn (DataTerpilah $record): ?string => $record->no_boks ?? $record->box)
-                ->visibleFrom('md')
-                ->searchable()
-                ->wrap(),
-            $toggleableColumn('tempat_simpan')
-                ->label('Tempat simpan')
-                ->visibleFrom('md')
-                ->wrap(),
-            TextColumn::make('status_arsip')
-                ->label('Status JRA')
-                ->formatStateUsing(fn (?string $state): string => match ($state) {
-                    'aktif' => 'Aktif',
-                    'inaktif' => 'Inaktif',
-                    'usul_musnah' => 'Usul Musnah',
-                    default => 'Belum ditentukan',
-                })
-                ->visibleFrom('md')
-                ->badge(),
-            $toggleableColumn('rute_arsip')
-                ->label('Rute arsip')
-                ->visibleFrom('md')
-                ->wrap(),
-            $toggleableColumn('nomor_arsip')
-                ->label('Nomor arsip (data lama)')
-                ->searchable(),
-            $toggleableColumn('kode_arsip')
-                ->label('Kode arsip (data lama)')
-                ->searchable(),
-            $toggleableColumn('arsipAsli.file_name_original')
-                ->label('Berkas sumber')
-                ->visibleFrom('md')
-                ->searchable()
-                ->wrap(),
-            $toggleableColumn('uploader.name')
-                ->label('Pengunggah')
-                ->visibleFrom('md')
-                ->searchable()
-                ->sortable(),
-        ];
-
         return $table
             ->columns([
-                Grid::make(['default' => 2])->schema([
-                    $mobileField('no_urut', 'No. urut', fn (DataTerpilah $record): string => (string) ($record->no_urut ?? 'Belum diisi')),
-                    $mobileField('nomor_berkas', 'No.', fn (DataTerpilah $record): string => $record->nomor_berkas ?? $record->nomor_arsip ?? 'Belum diisi')
-                        ->weight(FontWeight::Bold),
-                    $mobileField('tahun', 'Tahun', fn (DataTerpilah $record): string => $record->tahun === null ? 'Belum diisi' : (string) $record->tahun),
-                    $mobileField('tanggal_arsip', 'Tanggal', fn (DataTerpilah $record): string => $record->tanggal_arsip ?? 'Belum diisi'),
-                    $mobileField('kurun_waktu', 'Kurun waktu', fn (DataTerpilah $record): string => $record->kurun_waktu ?? 'Belum diisi'),
-                    $mobileField('kode_klasifikasi', 'Kode klasifikasi', fn (DataTerpilah $record): string => $record->kode_klasifikasi ?? $record->kode_arsip ?? 'Belum diisi'),
-                    $mobileField('judul_arsip', 'Indeks', fn (DataTerpilah $record): string => $record->judul_arsip ?? $record->indeks ?? 'Belum diisi')
-                        ->columnSpanFull(),
-                    $mobileField('isi_ringkas', 'Isi ringkas', fn (DataTerpilah $record): string => $record->isi_ringkas ?? 'Belum diisi')
-                        ->columnSpanFull(),
-                    $mobileField('jumlah_fisik', 'Jumlah', fn (DataTerpilah $record): string => $record->jumlah_fisik ?? $record->jumlah ?? 'Belum diisi'),
-                    $mobileField('satuan', 'Satuan', fn (DataTerpilah $record): string => $record->satuan ?? 'Belum diisi'),
-                    $mobileField('status_arsip', 'Status JRA', fn (DataTerpilah $record): string => match ($record->status_arsip) {
+                Stack::make([
+                    TextColumn::make('mobile_archive_identifier')
+                        ->label('Nomor arsip')
+                        ->state(fn (DataTerpilah $record): string => trim(($record->no_urut === null ? '' : $record->no_urut.'. ').($record->nomor_berkas ?? $record->nomor_arsip ?? '')) ?: 'Nomor arsip belum diisi')
+                        ->weight(FontWeight::Bold)
+                        ->description(fn (DataTerpilah $record): ?string => filled($record->kode_klasifikasi ?? $record->kode_arsip) ? 'Klasifikasi: '.($record->kode_klasifikasi ?? $record->kode_arsip) : null)
+                        ->wrap(),
+                    TextColumn::make('mobile_archive_description')
+                        ->label('Uraian arsip')
+                        ->state(fn (DataTerpilah $record): string => $record->judul_arsip ?? $record->indeks ?? 'Indeks belum diisi')
+                        ->description(fn (DataTerpilah $record): ?string => filled($record->isi_ringkas) ? $record->isi_ringkas : 'Isi ringkas belum diisi')
+                        ->wrap(),
+                    TextColumn::make('mobile_archive_period')
+                        ->label('Tanggal / tahun')
+                        ->state(fn (DataTerpilah $record): string => $record->tanggal_arsip ?? (string) ($record->tahun ?? $record->kurun_waktu ?? 'Tanggal belum diisi'))
+                        ->description(fn (DataTerpilah $record): ?string => filled($record->jumlah_fisik ?? $record->jumlah)
+                            ? 'Jumlah: '.($record->jumlah_fisik ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')))
+                            : null)
+                        ->wrap(),
+                    TextColumn::make('mobile_archive_condition')
+                        ->label('Status arsip')
+                        ->state(fn (DataTerpilah $record): string => match ($record->status_arsip) {
+                            'aktif' => 'Aktif',
+                            'inaktif' => 'Inaktif',
+                            'usul_musnah' => 'Usul Musnah',
+                            default => 'Belum ditentukan',
+                        })
+                        ->description(fn (DataTerpilah $record): ?string => collect([
+                            filled($record->no_boks ?? $record->box) ? 'Boks: '.($record->no_boks ?? $record->box) : null,
+                            filled($record->keadaan ?? $record->kondisi) ? 'Keadaan: '.($record->keadaan ?? $record->kondisi) : null,
+                        ])->filter()->implode(' · ') ?: null)
+                        ->wrap(),
+                    TextColumn::make('mobile_archive_source')
+                        ->label('Berkas sumber')
+                        ->state(fn (DataTerpilah $record): string => $record->arsipAsli?->file_name_original ?? 'Berkas sumber tidak tersedia')
+                        ->description(fn (DataTerpilah $record): ?string => $record->uploader?->name === null ? null : 'Pengunggah: '.$record->uploader->name)
+                        ->wrap(),
+                ])->extraAttributes(['class' => 'md:hidden']),
+                TextColumn::make('no_urut')
+                    ->label('No. urut')
+                    ->visibleFrom('md')
+                    ->sortable(),
+                TextColumn::make('nomor_berkas')
+                    ->label('No.')
+                    ->state(fn (DataTerpilah $record): ?string => $record->nomor_berkas ?? $record->nomor_arsip)
+                    ->visibleFrom('md')
+                    ->sortable()
+                    ->wrap(),
+                TextColumn::make('tahun')
+                    ->label('Tahun')
+                    ->state(fn (DataTerpilah $record): ?string => $record->tahun === null ? $record->kurun_waktu : (string) $record->tahun)
+                    ->visibleFrom('md')
+                    ->sortable(),
+                TextColumn::make('unit_kerja')
+                    ->label('Unit kerja')
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('kode_klasifikasi')
+                    ->label('Kode klasifikasi')
+                    ->state(fn (DataTerpilah $record): ?string => $record->kode_klasifikasi ?? $record->kode_arsip)
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('judul_arsip')
+                    ->label('Indeks')
+                    ->state(fn (DataTerpilah $record): ?string => $record->judul_arsip ?? $record->indeks)
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('isi_ringkas')
+                    ->label('Isi ringkas')
+                    ->visibleFrom('md')
+                    ->limit(80)
+                    ->wrap(),
+                TextColumn::make('tanggal_arsip')
+                    ->label('Tanggal')
+                    ->visibleFrom('md')
+                    ->wrap(),
+                TextColumn::make('tingkat_perkembangan')
+                    ->label('Tk. perkembangan')
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('keadaan')
+                    ->label('Keadaan')
+                    ->state(fn (DataTerpilah $record): ?string => $record->keadaan ?? $record->kondisi)
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('jumlah_fisik')
+                    ->label('Jumlah')
+                    ->state(fn (DataTerpilah $record): ?string => $record->jumlah_fisik
+                        ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')))
+                    ->visibleFrom('md')
+                    ->wrap(),
+                TextColumn::make('no_boks')
+                    ->label('No. Boks')
+                    ->state(fn (DataTerpilah $record): ?string => $record->no_boks ?? $record->box)
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('tempat_simpan')
+                    ->label('Tempat simpan')
+                    ->visibleFrom('md')
+                    ->wrap(),
+                TextColumn::make('status_arsip')
+                    ->label('Status JRA')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'aktif' => 'Aktif',
                         'inaktif' => 'Inaktif',
                         'usul_musnah' => 'Usul Musnah',
                         default => 'Belum ditentukan',
                     })
-                        ->badge()
-                        ->color(fn (?string $state): string => match ($state) {
-                            'Aktif' => 'success',
-                            'Inaktif' => 'warning',
-                            'Usul Musnah' => 'danger',
-                            default => 'gray',
-                        }),
-                    $mobileField('no_boks', 'No. Boks', fn (DataTerpilah $record): string => $record->no_boks ?? $record->box ?? 'Belum diisi'),
-                    $mobileField('keadaan', 'Keadaan', fn (DataTerpilah $record): string => $record->keadaan ?? $record->kondisi ?? 'Belum diisi'),
-                    $mobileField('tempat_simpan', 'Tempat simpan', fn (DataTerpilah $record): string => $record->tempat_simpan ?? 'Belum diisi'),
-                    $mobileField('arsip_sumber', 'Berkas sumber', fn (DataTerpilah $record): string => $record->arsipAsli?->file_name_original ?? 'Berkas sumber tidak tersedia')
-                        ->columnSpanFull(),
-                    $mobileField('pengunggah', 'Pengunggah', fn (DataTerpilah $record): string => $record->uploader?->name ?? 'Belum diisi'),
-                ])->extraAttributes(['class' => 'md:hidden']),
-                Grid::make(['default' => 1, 'md' => 4, '2xl' => 6])
-                    ->schema($desktopColumns)
-                    ->extraAttributes(['class' => 'hidden md:block']),
+                    ->visibleFrom('md')
+                    ->badge(),
+                TextColumn::make('rute_arsip')
+                    ->label('Rute arsip')
+                    ->visibleFrom('md')
+                    ->wrap(),
+                TextColumn::make('nomor_arsip')
+                    ->label('Nomor arsip (data lama)')
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->searchable(),
+                TextColumn::make('kode_arsip')
+                    ->label('Kode arsip (data lama)')
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->searchable(),
+                TextColumn::make('arsipAsli.file_name_original')
+                    ->label('Berkas sumber')
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('uploader.name')
+                    ->label('Pengunggah')
+                    ->visibleFrom('md')
+                    ->searchable()
+                    ->sortable(),
             ])
-            ->header(fn () => view('filament.tables.data-terpilah-column-headers', [
-                'columns' => array_values(array_filter(
-                    $desktopColumns,
-                    fn (TextColumn $column): bool => $column->isVisible() && ! $column->isToggledHidden(),
-                )),
-            ]))
-            ->striped()
             ->filters([
                 Filter::make('archive_register_search')
                     ->label('Pencarian data arsip')

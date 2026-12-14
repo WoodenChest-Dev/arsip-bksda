@@ -1,0 +1,19 @@
+Waktu: 14-12-2026 13:36 WIB
+
+File yang diubah:
+- app/Filament/Resources/DataTerpilahResource.php
+- tests/Feature/ArchiveManagementResourceTest.php
+- app/Filament/Tables/Columns/LayoutAwareToggleableTextColumn.php (dihapus)
+- resources/views/filament/tables/data-terpilah-column-headers.blade.php (dihapus)
+
+Ringkasan:
+- Mengembalikan tampilan Data Terpilah ke versi sebelum rangkaian perubahan tabel.
+- Menghapus header tabel kustom dan tata letak Grid/kartu yang ditambahkan pada perubahan sebelumnya.
+- Mempertahankan perubahan lain di luar tampilan Data Terpilah.
+
+Alasan:
+Pengguna meminta versi tabel sebelum perubahan berulang dikembalikan.
+
+Validasi:
+- 6 tes / 69 assertions pada ArchiveManagementResourceTest lulus.
+- Browser pada lebar 880 px menampilkan kembali tabel standar.
