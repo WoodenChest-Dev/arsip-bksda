@@ -9,6 +9,7 @@ Ringkasan Perubahan:
 - Menyembunyikan detail tabel yang jarang digunakan secara default; kolom tersebut tetap dapat diaktifkan melalui Toggle columns.
 - Memperbaiki interaksi toggle pada tata letak Grid Filament, agar kolom tersembunyi tidak ikut dirender tetapi tetap tersedia di daftar toggle.
 - Menambahkan stripe tabel, bobot teks judul, badge status, dan kartu arsip dua kolom untuk layar kecil.
+- Menata tampilan tablet/desktop dalam Grid empat kolom (enam kolom pada layar sangat lebar), agar isi tidak tersusun satu per satu ke bawah.
 - Memberi label pada isi kartu sesuai judul kolom, seperti No., No. urut, Kode klasifikasi, Indeks, Isi ringkas, Status JRA, dan Berkas sumber.
 - Menambahkan tes yang memastikan kolom detail tersembunyi pada awalnya, dapat diaktifkan kembali, dan label isi kartu tampil.
 
@@ -18,5 +19,5 @@ Daftar Data Terpilah terlalu padat dan sulit dipindai. Kolom inti kini ditampilk
 Validasi:
 - 7 tes / 86 assertions pada ArchiveManagementResourceTest lulus.
 - Laravel Pint lulus.
-- Browser desktop: kolom detail tersembunyi secara default dan dapat ditampilkan/sembunyikan kembali melalui Toggle columns.
+- Browser pada lebar 880 px: isi tampil empat kolom berdampingan dengan judul kolom; pilihan kolom tetap dapat diaktifkan/disembunyikan.
 - Browser lebar 390 px: kartu dua kolom tampil dengan label yang jelas dan tanpa overflow horizontal.
