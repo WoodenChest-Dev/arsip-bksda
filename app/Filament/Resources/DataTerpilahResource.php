@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\DataTerpilahResource\Pages;
+use App\Filament\Tables\Columns\LayoutAwareToggleableTextColumn;
 use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
 use App\Services\Archives\ArchiveActionRateLimiter;
@@ -17,6 +18,7 @@ use Filament\Tables\Actions\BulkAction;
 use Filament\Tables\Actions\CreateAction;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -48,6 +50,10 @@ class DataTerpilahResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $toggleableColumn = fn (string $name): TextColumn => LayoutAwareToggleableTextColumn::make($name)
+            ->toggleable(isToggledHiddenByDefault: true)
+            ->visible(fn (HasTable $livewire): bool => ! $livewire->isTableColumnToggledHidden($name));
+
         return $table
             ->columns([
                 Stack::make([
@@ -61,6 +67,7 @@ class DataTerpilahResource extends Resource
                         ->label('Uraian arsip')
                         ->state(fn (DataTerpilah $record): string => $record->judul_arsip ?? $record->indeks ?? 'Indeks belum diisi')
                         ->description(fn (DataTerpilah $record): ?string => filled($record->isi_ringkas) ? $record->isi_ringkas : 'Isi ringkas belum diisi')
+                        ->weight(FontWeight::Medium)
                         ->wrap(),
                     TextColumn::make('mobile_archive_period')
                         ->label('Tanggal / tahun')
@@ -81,6 +88,13 @@ class DataTerpilahResource extends Resource
                             filled($record->no_boks ?? $record->box) ? 'Boks: '.($record->no_boks ?? $record->box) : null,
                             filled($record->keadaan ?? $record->kondisi) ? 'Keadaan: '.($record->keadaan ?? $record->kondisi) : null,
                         ])->filter()->implode(' · ') ?: null)
+                        ->badge()
+                        ->color(fn (?string $state): string => match ($state) {
+                            'Aktif' => 'success',
+                            'Inaktif' => 'warning',
+                            'Usul Musnah' => 'danger',
+                            default => 'gray',
+                        })
                         ->wrap(),
                     TextColumn::make('mobile_archive_source')
                         ->label('Berkas sumber')
@@ -88,7 +102,7 @@ class DataTerpilahResource extends Resource
                         ->description(fn (DataTerpilah $record): ?string => $record->uploader?->name === null ? null : 'Pengunggah: '.$record->uploader->name)
                         ->wrap(),
                 ])->extraAttributes(['class' => 'md:hidden']),
-                TextColumn::make('no_urut')
+                $toggleableColumn('no_urut')
                     ->label('No. urut')
                     ->visibleFrom('md')
                     ->sortable(),
@@ -103,7 +117,7 @@ class DataTerpilahResource extends Resource
                     ->state(fn (DataTerpilah $record): ?string => $record->tahun === null ? $record->kurun_waktu : (string) $record->tahun)
                     ->visibleFrom('md')
                     ->sortable(),
-                TextColumn::make('unit_kerja')
+                $toggleableColumn('unit_kerja')
                     ->label('Unit kerja')
                     ->visibleFrom('md')
                     ->searchable()
@@ -129,18 +143,18 @@ class DataTerpilahResource extends Resource
                     ->label('Tanggal')
                     ->visibleFrom('md')
                     ->wrap(),
-                TextColumn::make('tingkat_perkembangan')
+                $toggleableColumn('tingkat_perkembangan')
                     ->label('Tk. perkembangan')
                     ->visibleFrom('md')
                     ->searchable()
                     ->wrap(),
-                TextColumn::make('keadaan')
+                $toggleableColumn('keadaan')
                     ->label('Keadaan')
                     ->state(fn (DataTerpilah $record): ?string => $record->keadaan ?? $record->kondisi)
                     ->visibleFrom('md')
                     ->searchable()
                     ->wrap(),
-                TextColumn::make('jumlah_fisik')
+                $toggleableColumn('jumlah_fisik')
                     ->label('Jumlah')
                     ->state(fn (DataTerpilah $record): ?string => $record->jumlah_fisik
                         ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')))
@@ -152,7 +166,7 @@ class DataTerpilahResource extends Resource
                     ->visibleFrom('md')
                     ->searchable()
                     ->wrap(),
-                TextColumn::make('tempat_simpan')
+                $toggleableColumn('tempat_simpan')
                     ->label('Tempat simpan')
                     ->visibleFrom('md')
                     ->wrap(),
@@ -166,29 +180,28 @@ class DataTerpilahResource extends Resource
                     })
                     ->visibleFrom('md')
                     ->badge(),
-                TextColumn::make('rute_arsip')
+                $toggleableColumn('rute_arsip')
                     ->label('Rute arsip')
                     ->visibleFrom('md')
                     ->wrap(),
-                TextColumn::make('nomor_arsip')
+                $toggleableColumn('nomor_arsip')
                     ->label('Nomor arsip (data lama)')
-                    ->toggleable(isToggledHiddenByDefault: true)
                     ->searchable(),
-                TextColumn::make('kode_arsip')
+                $toggleableColumn('kode_arsip')
                     ->label('Kode arsip (data lama)')
-                    ->toggleable(isToggledHiddenByDefault: true)
                     ->searchable(),
-                TextColumn::make('arsipAsli.file_name_original')
+                $toggleableColumn('arsipAsli.file_name_original')
                     ->label('Berkas sumber')
                     ->visibleFrom('md')
                     ->searchable()
                     ->wrap(),
-                TextColumn::make('uploader.name')
+                $toggleableColumn('uploader.name')
                     ->label('Pengunggah')
                     ->visibleFrom('md')
                     ->searchable()
                     ->sortable(),
             ])
+            ->striped()
             ->filters([
                 Filter::make('archive_register_search')
                     ->label('Pencarian data arsip')

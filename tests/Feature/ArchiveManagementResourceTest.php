@@ -140,6 +140,30 @@ class ArchiveManagementResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$verificationNeeded]);
     }
 
+    public function test_data_terpilah_table_defaults_to_core_columns_and_keeps_detail_columns_toggleable(): void
+    {
+        $user = User::factory()->create();
+
+        $component = Livewire::actingAs($user)
+            ->test(ListDataTerpilahs::class)
+            ->assertTableColumnExists('judul_arsip')
+            ->assertTableColumnExists('unit_kerja')
+            ->assertTableColumnExists('jumlah_fisik');
+
+        $component
+            ->assertTableColumnHidden('unit_kerja')
+            ->assertTableColumnHidden('jumlah_fisik')
+            ->set('toggledTableColumns.unit_kerja', true)
+            ->assertTableColumnVisible('unit_kerja');
+
+        $table = $component->instance()->getTable();
+
+        $this->assertFalse($table->getColumn('judul_arsip')->isToggledHiddenByDefault());
+        $this->assertTrue($table->getColumn('unit_kerja')->isToggledHiddenByDefault());
+        $this->assertTrue($table->getColumn('jumlah_fisik')->isToggledHiddenByDefault());
+        $this->assertTrue($table->isStriped());
+    }
+
     public function test_users_can_manually_add_a_data_row_to_their_own_archive(): void
     {
         $user = User::factory()->create();
