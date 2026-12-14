@@ -42,6 +42,7 @@ class ArchiveRegisterSpreadsheetReader
     private const REQUIRED_HEADERS = [
         'NO URUT' => 'no_urut',
         'NOMOR ARSIP' => 'nomor_arsip',
+        'KODE KLASIFIKASI' => 'kode_klasifikasi',
         'INDEX' => 'indeks',
         'JENIS / SERIES ARSIP' => 'jenis_series_arsip',
         'TK PERKEMBANGAN' => 'tingkat_perkembangan',
@@ -160,7 +161,14 @@ class ArchiveRegisterSpreadsheetReader
                 }
             }
 
-            if (\count($columns) === \count(self::REQUIRED_HEADERS)) {
+            $requiredLayoutHeaders = [
+                'no_urut',
+                'nomor_arsip',
+                'indeks',
+                'jenis_series_arsip',
+            ];
+
+            if (count(array_intersect_key(array_fill_keys($requiredLayoutHeaders, true), $columns)) === count($requiredLayoutHeaders)) {
                 return ['row' => $row, 'columns' => $columns];
             }
         }
@@ -258,10 +266,10 @@ class ArchiveRegisterSpreadsheetReader
     {
         $highestRow = $worksheet->getHighestDataRow();
         $records = [];
-        $codeColumn = $columns['nomor_arsip'] + 2;
-        $unitColumn = $columns['jumlah'] + 1;
+        $codeColumn = $columns['kode_klasifikasi'] ?? ($columns['nomor_arsip'] + 2);
+        $unitColumn = isset($columns['jumlah']) ? $columns['jumlah'] + 1 : null;
 
-        for ($row = $headerRow + 2; $row <= $highestRow; $row++) {
+        for ($row = $headerRow + 1; $row <= $highestRow; $row++) {
             $record = [];
 
             foreach ($columns as $field => $column) {
@@ -269,12 +277,36 @@ class ArchiveRegisterSpreadsheetReader
             }
 
             $record['kode_arsip'] = $this->cellValue($worksheet, $codeColumn, $row);
-            $record['satuan'] = $this->cellValue($worksheet, $unitColumn, $row);
+            $record['satuan'] = $unitColumn === null
+                ? null
+                : $this->cellValue($worksheet, $unitColumn, $row);
 
-            if (array_filter(
-                $record,
-                static fn (?string $value): bool => $value === null,
-            ) !== []) {
+            $nomorArsipColumn = $columns['nomor_arsip'];
+            $nomorArsip = $record['nomor_arsip'];
+
+            if (isset($columns['kode_klasifikasi'])) {
+                $nomorArsip = $this->cellValue($worksheet, $codeColumn - 1, $row);
+            } elseif ($nomorArsip === null) {
+                $nomorArsip = $this->cellValue($worksheet, $nomorArsipColumn + 1, $row);
+            }
+
+            $record['nomor_arsip'] = $nomorArsip;
+            $record['kode_klasifikasi'] = $record['kode_arsip'];
+            $record['uraian_informasi'] = $record['jenis_series_arsip'];
+            $record['isi_ringkas'] = $record['jenis_series_arsip'];
+            $record['judul_arsip'] = $record['indeks'];
+
+            if (! filled($record['no_urut']) && ! filled($record['nomor_arsip'])) {
+                continue;
+            }
+
+            if (
+                ! filled($record['no_urut'])
+                || ! filled($record['nomor_arsip'])
+                || ! filled($record['indeks'])
+                || ! filled($record['jenis_series_arsip'])
+                || ! filled($record['keterangan_nasib_akhir'])
+            ) {
                 continue;
             }
 

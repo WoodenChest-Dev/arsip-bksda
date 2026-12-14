@@ -33,6 +33,7 @@ class DataTerpilah extends Model
         'kode_arsip',
         'indeks',
         'jenis_series_arsip',
+        'uraian_informasi',
         'tingkat_perkembangan',
         'kurun_waktu',
         'jumlah',

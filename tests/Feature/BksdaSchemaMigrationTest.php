@@ -37,6 +37,8 @@ class BksdaSchemaMigrationTest extends TestCase
             'file_id',
             'nomor_arsip',
             'indeks',
+            'jenis_series_arsip',
+            'uraian_informasi',
             'kondisi',
         ] as $column) {
             $this->assertContains($column, $columns);
