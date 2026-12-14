@@ -7,6 +7,7 @@ use App\Filament\Resources\OriginalArchiveResource\Pages\ListOriginalArchives;
 use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
 use App\Models\User;
+use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -69,6 +70,7 @@ class ArchiveManagementResourceTest extends TestCase
             ->test(ListDataTerpilahs::class)
             ->assertSee('md:hidden', false)
             ->assertSee('hidden md:block', false)
+            ->assertSee('fi-ta-data-terpilah-column-headers', false)
             ->assertSeeText('No.: 0211')
             ->assertSeeText('No. urut: 1')
             ->assertSeeText('Kode klasifikasi: BKSDA DKI/2026')
@@ -156,9 +158,23 @@ class ArchiveManagementResourceTest extends TestCase
 
         $component
             ->assertTableColumnHidden('unit_kerja')
-            ->assertTableColumnHidden('jumlah_fisik')
-            ->set('toggledTableColumns.unit_kerja', true)
+            ->assertTableColumnHidden('jumlah_fisik');
+
+        $header = $component->instance()->getTable()->getHeader();
+        $this->assertInstanceOf(View::class, $header);
+        $headerHtml = $header->render();
+
+        $this->assertStringContainsString('No.', $headerHtml);
+        $this->assertStringContainsString('Tahun', $headerHtml);
+        $this->assertStringContainsString('Kode klasifikasi', $headerHtml);
+        $this->assertStringNotContainsString('Unit kerja', $headerHtml);
+
+        $component->set('toggledTableColumns.unit_kerja', true)
             ->assertTableColumnVisible('unit_kerja');
+
+        $header = $component->instance()->getTable()->getHeader();
+        $this->assertInstanceOf(View::class, $header);
+        $this->assertStringContainsString('Unit kerja', $header->render());
 
         $table = $component->instance()->getTable();
 

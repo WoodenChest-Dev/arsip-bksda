@@ -156,12 +156,6 @@ class DataTerpilahResource extends Resource
                 ->searchable()
                 ->sortable(),
         ];
-        $desktopColumns = array_map(
-            fn (TextColumn $column): TextColumn => $column->prefix(
-                fn (TextColumn $column): string => ($column->getLabel() ?? $column->getName()).': ',
-            ),
-            $desktopColumns,
-        );
 
         return $table
             ->columns([
@@ -236,6 +230,12 @@ class DataTerpilahResource extends Resource
                     ->schema($desktopColumns)
                     ->extraAttributes(['class' => 'hidden md:block']),
             ])
+            ->header(fn () => view('filament.tables.data-terpilah-column-headers', [
+                'columns' => array_values(array_filter(
+                    $desktopColumns,
+                    fn (TextColumn $column): bool => $column->isVisible() && ! $column->isToggledHidden(),
+                )),
+            ]))
             ->striped()
             ->filters([
                 Filter::make('archive_register_search')
