@@ -16,7 +16,7 @@ use Filament\Resources\Resource;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Actions\BulkAction;
 use Filament\Tables\Actions\CreateAction;
-use Filament\Tables\Columns\Layout\Stack;
+use Filament\Tables\Columns\Layout\Grid;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
@@ -53,29 +53,42 @@ class DataTerpilahResource extends Resource
         $toggleableColumn = fn (string $name): TextColumn => LayoutAwareToggleableTextColumn::make($name)
             ->toggleable(isToggledHiddenByDefault: true)
             ->visible(fn (HasTable $livewire): bool => ! $livewire->isTableColumnToggledHidden($name));
+        $mobileCardFieldAttributes = [
+            'class' => 'rounded-lg border border-gray-200 p-3 dark:border-white/10',
+        ];
 
         return $table
             ->columns([
-                Stack::make([
+                Grid::make(['default' => 2])->schema([
                     TextColumn::make('mobile_archive_identifier')
                         ->label('Nomor arsip')
-                        ->state(fn (DataTerpilah $record): string => trim(($record->no_urut === null ? '' : $record->no_urut.'. ').($record->nomor_berkas ?? $record->nomor_arsip ?? '')) ?: 'Nomor arsip belum diisi')
+                        ->state(fn (DataTerpilah $record): string => $record->nomor_berkas ?? $record->nomor_arsip ?? 'Belum diisi')
+                        ->prefix('No.: ')
                         ->weight(FontWeight::Bold)
-                        ->description(fn (DataTerpilah $record): ?string => filled($record->kode_klasifikasi ?? $record->kode_arsip) ? 'Klasifikasi: '.($record->kode_klasifikasi ?? $record->kode_arsip) : null)
-                        ->wrap(),
+                        ->description(fn (DataTerpilah $record): ?string => collect([
+                            filled($record->no_urut) ? 'No. urut: '.$record->no_urut : null,
+                            filled($record->kode_klasifikasi ?? $record->kode_arsip) ? 'Kode klasifikasi: '.($record->kode_klasifikasi ?? $record->kode_arsip) : null,
+                        ])->filter()->implode(' · ') ?: null)
+                        ->wrap()
+                        ->extraAttributes($mobileCardFieldAttributes),
                     TextColumn::make('mobile_archive_description')
                         ->label('Uraian arsip')
                         ->state(fn (DataTerpilah $record): string => $record->judul_arsip ?? $record->indeks ?? 'Indeks belum diisi')
-                        ->description(fn (DataTerpilah $record): ?string => filled($record->isi_ringkas) ? $record->isi_ringkas : 'Isi ringkas belum diisi')
+                        ->prefix('Indeks: ')
+                        ->description(fn (DataTerpilah $record): string => 'Isi ringkas: '.($record->isi_ringkas ?? 'Belum diisi'))
                         ->weight(FontWeight::Medium)
-                        ->wrap(),
+                        ->wrap()
+                        ->columnSpanFull()
+                        ->extraAttributes($mobileCardFieldAttributes),
                     TextColumn::make('mobile_archive_period')
                         ->label('Tanggal / tahun')
-                        ->state(fn (DataTerpilah $record): string => $record->tanggal_arsip ?? (string) ($record->tahun ?? $record->kurun_waktu ?? 'Tanggal belum diisi'))
+                        ->state(fn (DataTerpilah $record): string => $record->tanggal_arsip ?? (string) ($record->tahun ?? $record->kurun_waktu ?? 'Belum diisi'))
+                        ->prefix(fn (DataTerpilah $record): string => filled($record->tanggal_arsip) ? 'Tanggal: ' : 'Tahun: ')
                         ->description(fn (DataTerpilah $record): ?string => filled($record->jumlah_fisik ?? $record->jumlah)
                             ? 'Jumlah: '.($record->jumlah_fisik ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')))
                             : null)
-                        ->wrap(),
+                        ->wrap()
+                        ->extraAttributes($mobileCardFieldAttributes),
                     TextColumn::make('mobile_archive_condition')
                         ->label('Status arsip')
                         ->state(fn (DataTerpilah $record): string => match ($record->status_arsip) {
@@ -84,8 +97,9 @@ class DataTerpilahResource extends Resource
                             'usul_musnah' => 'Usul Musnah',
                             default => 'Belum ditentukan',
                         })
+                        ->prefix('Status JRA: ')
                         ->description(fn (DataTerpilah $record): ?string => collect([
-                            filled($record->no_boks ?? $record->box) ? 'Boks: '.($record->no_boks ?? $record->box) : null,
+                            filled($record->no_boks ?? $record->box) ? 'No. Boks: '.($record->no_boks ?? $record->box) : null,
                             filled($record->keadaan ?? $record->kondisi) ? 'Keadaan: '.($record->keadaan ?? $record->kondisi) : null,
                         ])->filter()->implode(' · ') ?: null)
                         ->badge()
@@ -95,12 +109,22 @@ class DataTerpilahResource extends Resource
                             'Usul Musnah' => 'danger',
                             default => 'gray',
                         })
-                        ->wrap(),
+                        ->wrap()
+                        ->extraAttributes($mobileCardFieldAttributes),
+                    TextColumn::make('mobile_archive_storage')
+                        ->label('Tempat simpan')
+                        ->state(fn (DataTerpilah $record): string => $record->tempat_simpan ?? 'Belum diisi')
+                        ->prefix('Tempat simpan: ')
+                        ->wrap()
+                        ->extraAttributes($mobileCardFieldAttributes),
                     TextColumn::make('mobile_archive_source')
                         ->label('Berkas sumber')
                         ->state(fn (DataTerpilah $record): string => $record->arsipAsli?->file_name_original ?? 'Berkas sumber tidak tersedia')
+                        ->prefix('Berkas sumber: ')
                         ->description(fn (DataTerpilah $record): ?string => $record->uploader?->name === null ? null : 'Pengunggah: '.$record->uploader->name)
-                        ->wrap(),
+                        ->wrap()
+                        ->columnSpanFull()
+                        ->extraAttributes($mobileCardFieldAttributes),
                 ])->extraAttributes(['class' => 'md:hidden']),
                 $toggleableColumn('no_urut')
                     ->label('No. urut')
