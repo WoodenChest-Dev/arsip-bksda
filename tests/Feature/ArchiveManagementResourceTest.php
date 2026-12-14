@@ -184,6 +184,73 @@ class ArchiveManagementResourceTest extends TestCase
         $this->assertTrue($table->isStriped());
     }
 
+    public function test_data_terpilah_mobile_layout_shows_each_archive_field_in_its_own_column(): void
+    {
+        $user = User::factory()->create();
+        $archive = $this->createArchive($user);
+        $record = $archive->dataTerpilah()->create([
+            'uploader_id' => $user->id,
+            'no_urut' => 7,
+            'nomor_berkas' => 'DOC-7',
+            'tahun' => 2020,
+            'tanggal_arsip' => '14 Juli 2020',
+            'kurun_waktu' => '2020-2021',
+            'kode_klasifikasi' => 'KODE-7',
+            'judul_arsip' => 'Indeks 7',
+            'isi_ringkas' => 'Ringkasan 7',
+            'jumlah_fisik' => '3',
+            'jumlah' => '3',
+            'satuan' => 'Berkas',
+            'status_arsip' => 'aktif',
+            'no_boks' => 'BOKS-7',
+            'keadaan' => 'Baik',
+            'tempat_simpan' => 'Rak-7',
+        ]);
+
+        $component = Livewire::actingAs($user)
+            ->test(ListDataTerpilahs::class)
+            ->assertCanSeeTableRecords([$record])
+            ->assertTableColumnExists('mobile_no_urut')
+            ->assertTableColumnExists('mobile_nomor_berkas')
+            ->assertTableColumnExists('mobile_tahun')
+            ->assertTableColumnExists('mobile_tanggal_arsip')
+            ->assertTableColumnExists('mobile_kurun_waktu')
+            ->assertTableColumnExists('mobile_kode_klasifikasi')
+            ->assertTableColumnExists('mobile_judul_arsip')
+            ->assertTableColumnExists('mobile_isi_ringkas')
+            ->assertTableColumnExists('mobile_jumlah_fisik')
+            ->assertTableColumnExists('mobile_satuan')
+            ->assertTableColumnExists('mobile_status_arsip')
+            ->assertTableColumnExists('mobile_no_boks')
+            ->assertTableColumnExists('mobile_keadaan')
+            ->assertTableColumnExists('mobile_tempat_simpan')
+            ->assertTableColumnExists('mobile_arsip_sumber')
+            ->assertTableColumnExists('mobile_pengunggah')
+            ->assertSeeText('No. urut: 7')
+            ->assertSeeText('No.: DOC-7')
+            ->assertSeeText('Tahun: 2020')
+            ->assertSeeText('Tanggal: 14 Juli 2020')
+            ->assertSeeText('Kurun waktu: 2020-2021')
+            ->assertSeeText('Kode klasifikasi: KODE-7')
+            ->assertSeeText('Indeks: Indeks 7')
+            ->assertSeeText('Isi ringkas: Ringkasan 7')
+            ->assertSeeText('Jumlah: 3')
+            ->assertSeeText('Satuan: Berkas')
+            ->assertSeeText('Status JRA: Aktif')
+            ->assertSeeText('No. Boks: BOKS-7')
+            ->assertSeeText('Keadaan: Baik')
+            ->assertSeeText('Tempat simpan: Rak-7')
+            ->assertSeeText('Berkas sumber: arsip-uji.pdf')
+            ->assertSeeText('Pengunggah: '.$user->name);
+
+        $table = $component->instance()->getTable();
+        $this->assertNull($table->getColumn('mobile_archive_identifier'));
+        $this->assertNull($table->getColumn('mobile_archive_description'));
+        $this->assertNull($table->getColumn('mobile_archive_period'));
+        $this->assertNull($table->getColumn('mobile_archive_condition'));
+        $this->assertNull($table->getColumn('mobile_archive_source'));
+    }
+
     public function test_users_can_manually_add_a_data_row_to_their_own_archive(): void
     {
         $user = User::factory()->create();

@@ -9,6 +9,7 @@ use App\Models\DataTerpilah;
 use App\Services\Archives\ArchiveActionRateLimiter;
 use App\Services\Archives\ArchiveRetentionService;
 use App\Services\Archives\SelectedArchiveDataExporter;
+use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -56,6 +57,12 @@ class DataTerpilahResource extends Resource
         $mobileCardFieldAttributes = [
             'class' => 'rounded-lg border border-gray-200 p-3 dark:border-white/10',
         ];
+        $mobileField = fn (string $name, string $label, Closure $state): TextColumn => TextColumn::make('mobile_'.$name)
+            ->label($label)
+            ->state($state)
+            ->prefix($label.': ')
+            ->wrap()
+            ->extraAttributes($mobileCardFieldAttributes);
         $desktopColumns = [
             $toggleableColumn('no_urut')
                 ->label('No. urut')
@@ -160,71 +167,38 @@ class DataTerpilahResource extends Resource
         return $table
             ->columns([
                 Grid::make(['default' => 2])->schema([
-                    TextColumn::make('mobile_archive_identifier')
-                        ->label('Nomor arsip')
-                        ->state(fn (DataTerpilah $record): string => $record->nomor_berkas ?? $record->nomor_arsip ?? 'Belum diisi')
-                        ->prefix('No.: ')
-                        ->weight(FontWeight::Bold)
-                        ->description(fn (DataTerpilah $record): ?string => collect([
-                            filled($record->no_urut) ? 'No. urut: '.$record->no_urut : null,
-                            filled($record->kode_klasifikasi ?? $record->kode_arsip) ? 'Kode klasifikasi: '.($record->kode_klasifikasi ?? $record->kode_arsip) : null,
-                        ])->filter()->implode(' · ') ?: null)
-                        ->wrap()
-                        ->extraAttributes($mobileCardFieldAttributes),
-                    TextColumn::make('mobile_archive_description')
-                        ->label('Uraian arsip')
-                        ->state(fn (DataTerpilah $record): string => $record->judul_arsip ?? $record->indeks ?? 'Indeks belum diisi')
-                        ->prefix('Indeks: ')
-                        ->description(fn (DataTerpilah $record): string => 'Isi ringkas: '.($record->isi_ringkas ?? 'Belum diisi'))
-                        ->weight(FontWeight::Medium)
-                        ->wrap()
-                        ->columnSpanFull()
-                        ->extraAttributes($mobileCardFieldAttributes),
-                    TextColumn::make('mobile_archive_period')
-                        ->label('Tanggal / tahun')
-                        ->state(fn (DataTerpilah $record): string => $record->tanggal_arsip ?? (string) ($record->tahun ?? $record->kurun_waktu ?? 'Belum diisi'))
-                        ->prefix(fn (DataTerpilah $record): string => filled($record->tanggal_arsip) ? 'Tanggal: ' : 'Tahun: ')
-                        ->description(fn (DataTerpilah $record): ?string => filled($record->jumlah_fisik ?? $record->jumlah)
-                            ? 'Jumlah: '.($record->jumlah_fisik ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')))
-                            : null)
-                        ->wrap()
-                        ->extraAttributes($mobileCardFieldAttributes),
-                    TextColumn::make('mobile_archive_condition')
-                        ->label('Status arsip')
-                        ->state(fn (DataTerpilah $record): string => match ($record->status_arsip) {
-                            'aktif' => 'Aktif',
-                            'inaktif' => 'Inaktif',
-                            'usul_musnah' => 'Usul Musnah',
-                            default => 'Belum ditentukan',
-                        })
-                        ->prefix('Status JRA: ')
-                        ->description(fn (DataTerpilah $record): ?string => collect([
-                            filled($record->no_boks ?? $record->box) ? 'No. Boks: '.($record->no_boks ?? $record->box) : null,
-                            filled($record->keadaan ?? $record->kondisi) ? 'Keadaan: '.($record->keadaan ?? $record->kondisi) : null,
-                        ])->filter()->implode(' · ') ?: null)
+                    $mobileField('no_urut', 'No. urut', fn (DataTerpilah $record): string => (string) ($record->no_urut ?? 'Belum diisi')),
+                    $mobileField('nomor_berkas', 'No.', fn (DataTerpilah $record): string => $record->nomor_berkas ?? $record->nomor_arsip ?? 'Belum diisi')
+                        ->weight(FontWeight::Bold),
+                    $mobileField('tahun', 'Tahun', fn (DataTerpilah $record): string => $record->tahun === null ? 'Belum diisi' : (string) $record->tahun),
+                    $mobileField('tanggal_arsip', 'Tanggal', fn (DataTerpilah $record): string => $record->tanggal_arsip ?? 'Belum diisi'),
+                    $mobileField('kurun_waktu', 'Kurun waktu', fn (DataTerpilah $record): string => $record->kurun_waktu ?? 'Belum diisi'),
+                    $mobileField('kode_klasifikasi', 'Kode klasifikasi', fn (DataTerpilah $record): string => $record->kode_klasifikasi ?? $record->kode_arsip ?? 'Belum diisi'),
+                    $mobileField('judul_arsip', 'Indeks', fn (DataTerpilah $record): string => $record->judul_arsip ?? $record->indeks ?? 'Belum diisi')
+                        ->columnSpanFull(),
+                    $mobileField('isi_ringkas', 'Isi ringkas', fn (DataTerpilah $record): string => $record->isi_ringkas ?? 'Belum diisi')
+                        ->columnSpanFull(),
+                    $mobileField('jumlah_fisik', 'Jumlah', fn (DataTerpilah $record): string => $record->jumlah_fisik ?? $record->jumlah ?? 'Belum diisi'),
+                    $mobileField('satuan', 'Satuan', fn (DataTerpilah $record): string => $record->satuan ?? 'Belum diisi'),
+                    $mobileField('status_arsip', 'Status JRA', fn (DataTerpilah $record): string => match ($record->status_arsip) {
+                        'aktif' => 'Aktif',
+                        'inaktif' => 'Inaktif',
+                        'usul_musnah' => 'Usul Musnah',
+                        default => 'Belum ditentukan',
+                    })
                         ->badge()
                         ->color(fn (?string $state): string => match ($state) {
                             'Aktif' => 'success',
                             'Inaktif' => 'warning',
                             'Usul Musnah' => 'danger',
                             default => 'gray',
-                        })
-                        ->wrap()
-                        ->extraAttributes($mobileCardFieldAttributes),
-                    TextColumn::make('mobile_archive_storage')
-                        ->label('Tempat simpan')
-                        ->state(fn (DataTerpilah $record): string => $record->tempat_simpan ?? 'Belum diisi')
-                        ->prefix('Tempat simpan: ')
-                        ->wrap()
-                        ->extraAttributes($mobileCardFieldAttributes),
-                    TextColumn::make('mobile_archive_source')
-                        ->label('Berkas sumber')
-                        ->state(fn (DataTerpilah $record): string => $record->arsipAsli?->file_name_original ?? 'Berkas sumber tidak tersedia')
-                        ->prefix('Berkas sumber: ')
-                        ->description(fn (DataTerpilah $record): ?string => $record->uploader?->name === null ? null : 'Pengunggah: '.$record->uploader->name)
-                        ->wrap()
-                        ->columnSpanFull()
-                        ->extraAttributes($mobileCardFieldAttributes),
+                        }),
+                    $mobileField('no_boks', 'No. Boks', fn (DataTerpilah $record): string => $record->no_boks ?? $record->box ?? 'Belum diisi'),
+                    $mobileField('keadaan', 'Keadaan', fn (DataTerpilah $record): string => $record->keadaan ?? $record->kondisi ?? 'Belum diisi'),
+                    $mobileField('tempat_simpan', 'Tempat simpan', fn (DataTerpilah $record): string => $record->tempat_simpan ?? 'Belum diisi'),
+                    $mobileField('arsip_sumber', 'Berkas sumber', fn (DataTerpilah $record): string => $record->arsipAsli?->file_name_original ?? 'Berkas sumber tidak tersedia')
+                        ->columnSpanFull(),
+                    $mobileField('pengunggah', 'Pengunggah', fn (DataTerpilah $record): string => $record->uploader?->name ?? 'Belum diisi'),
                 ])->extraAttributes(['class' => 'md:hidden']),
                 Grid::make(['default' => 1, 'md' => 4, '2xl' => 6])
                     ->schema($desktopColumns)

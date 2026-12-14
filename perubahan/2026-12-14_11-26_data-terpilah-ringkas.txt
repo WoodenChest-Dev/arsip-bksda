@@ -8,18 +8,19 @@ File yang diubah:
 Ringkasan Perubahan:
 - Menyembunyikan detail tabel yang jarang digunakan secara default; kolom tersebut tetap dapat diaktifkan melalui Toggle columns.
 - Memperbaiki interaksi toggle pada tata letak Grid Filament, agar kolom tersembunyi tidak ikut dirender tetapi tetap tersedia di daftar toggle.
-- Menambahkan stripe tabel, bobot teks judul, badge status, dan kartu arsip dua kolom untuk layar kecil.
+- Menambahkan stripe tabel, badge status, dan kartu arsip dua kolom untuk layar kecil.
 - Menata tampilan tablet/desktop dalam Grid empat kolom (enam kolom pada layar sangat lebar), agar isi tidak tersusun satu per satu ke bawah.
 - Menampilkan judul kolom satu kali di header desktop, bukan mengulangnya pada setiap nilai; header mengikuti kolom yang dipilih.
-- Memberi label pada isi kartu sesuai judul kolom, seperti No., No. urut, Kode klasifikasi, Indeks, Isi ringkas, Status JRA, dan Berkas sumber.
-- Menambahkan tes yang memastikan kolom detail tersembunyi pada awalnya, dapat diaktifkan kembali, serta judul header ikut menyesuaikan.
+- Memisahkan setiap atribut di kartu layar kecil menjadi kolom tersendiri, termasuk No. urut, No., Tahun, Tanggal, Kurun waktu, Kode klasifikasi, Indeks, Isi ringkas, Jumlah, Satuan, Status JRA, No. Boks, Keadaan, Tempat simpan, Berkas sumber, dan Pengunggah.
+- Menghilangkan keterangan gabungan antar-atribut; setiap nilai kartu diberi label sesuai kolomnya.
+- Menambahkan tes yang memastikan kolom detail tersembunyi pada awalnya, dapat diaktifkan kembali, header ikut menyesuaikan, dan atribut mobile tampil sebagai kolom-kolom terpisah.
 
 Alasan:
 Daftar Data Terpilah terlalu padat dan sulit dipindai. Kolom inti kini ditampilkan terlebih dahulu, sementara rincian tetap tersedia sesuai kebutuhan.
 
 Validasi:
-- 7 tes / 94 assertions pada ArchiveManagementResourceTest lulus.
+- 8 tes / 132 assertions pada ArchiveManagementResourceTest lulus.
 - Laravel Pint lulus.
-- Browser pada lebar 880 px: isi tampil empat kolom berdampingan dan pilihan kolom dapat diaktifkan/disembunyikan.
-- Tes memastikan judul No., Tahun, dan Kode klasifikasi muncul di header; kolom tersembunyi baru ditambahkan ke header setelah diaktifkan.
-- Browser lebar 390 px: kartu dua kolom tampil dengan label yang jelas dan tanpa overflow horizontal.
+- Browser lebar 390 px: setiap atribut tampil di sel tersendiri dalam kartu dua kolom, tanpa overflow horizontal.
+- Browser lebar 880 px: header kolom tetap tampil satu kali dan isi tetap tersusun mendatar, tanpa overflow horizontal.
+- Tes memastikan judul kolom mengikuti pilihan Toggle columns dan setiap nilai mobile memiliki kolom tersendiri.
