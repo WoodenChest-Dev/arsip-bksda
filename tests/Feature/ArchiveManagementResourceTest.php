@@ -7,6 +7,7 @@ use App\Filament\Resources\OriginalArchiveResource\Pages\ListOriginalArchives;
 use App\Models\ArsipAsli;
 use App\Models\DataTerpilah;
 use App\Models\User;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -67,17 +68,20 @@ class ArchiveManagementResourceTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(ListDataTerpilahs::class)
-            ->assertSee('md:hidden', false)
-            ->assertSee('hidden md:block', false)
             ->assertCanSeeTableRecords([$selected])
-            ->assertTableColumnExists('nomor_berkas')
+            ->assertTableColumnExists('no_urut')
+            ->assertTableColumnExists('nomor_arsip')
             ->assertTableColumnExists('kode_klasifikasi')
-            ->assertTableColumnExists('judul_arsip')
-            ->assertTableColumnExists('isi_ringkas')
-            ->assertTableColumnExists('tahun')
-            ->assertTableColumnExists('tanggal_arsip')
-            ->assertTableColumnExists('jumlah_fisik')
-            ->assertTableColumnExists('status_arsip')
+            ->assertTableColumnExists('indeks')
+            ->assertTableColumnExists('tingkat_perkembangan')
+            ->assertTableColumnExists('kurun_waktu')
+            ->assertTableColumnExists('jumlah')
+            ->assertTableColumnExists('kondisi')
+            ->assertTableColumnExists('box')
+            ->assertTableColumnExists('keterangan_nasib_akhir')
+            ->assertTableActionExists('view', record: $selected)
+            ->assertTableActionExists('edit', record: $selected)
+            ->assertTableActionExists('delete', record: $selected)
             ->assertTableFilterExists('archive_register_search')
             ->assertTableFilterExists('tahun')
             ->assertTableFilterExists('no_boks')
@@ -92,6 +96,92 @@ class ArchiveManagementResourceTest extends TestCase
                 'data-terpilah.xlsx',
                 contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             );
+    }
+
+    public function test_data_terpilah_table_and_view_edit_actions_use_v4_archive_fields(): void
+    {
+        $user = User::factory()->create();
+        $archive = $this->createArchive($user);
+        $series = str_repeat('Uraian lengkap series arsip untuk pengujian tooltip. ', 3);
+        $record = $archive->dataTerpilah()->create([
+            'uploader_id' => $user->id,
+            'no_urut' => 1,
+            'nomor_arsip' => 'UM/KSDA DKI/2001',
+            'kode_klasifikasi' => 'KSA 03.02',
+            'indeks' => 'Rencana Kerja Tahunan CV. FALCON',
+            'jenis_series_arsip' => $series,
+            'uraian_informasi' => $series,
+            'tingkat_perkembangan' => 'Asli',
+            'kurun_waktu' => '2001',
+            'jumlah' => '1',
+            'satuan' => 'Jilid',
+            'kondisi' => 'Baik',
+            'box' => 'Box 203/Ruang Arsip BKSDA Jakarta',
+            'keterangan_nasib_akhir' => 'MUSNAH',
+        ]);
+
+        $test = Livewire::actingAs($user)
+            ->test(ListDataTerpilahs::class)
+            ->assertTableColumnStateSet('nomor_arsip', 'UM/KSDA DKI/2001', $record)
+            ->assertTableColumnStateSet('kode_klasifikasi', 'KSA 03.02', $record)
+            ->assertTableColumnStateSet('indeks', 'Rencana Kerja Tahunan CV. FALCON', $record)
+            ->assertTableColumnStateSet('jumlah', '1 Jilid', $record)
+            ->assertTableColumnExists(
+                'indeks',
+                fn (TextColumn $column): bool => $column->getLabel() === 'INDEX'
+                    && $column->getDescriptionBelow() === mb_strimwidth($series, 0, 80, '...')
+                    && $column->getTooltip() === $series,
+                $record,
+            )
+            ->mountTableAction('view', $record)
+            ->assertTableActionDataSet([
+                'no_urut' => 1,
+                'nomor_arsip' => 'UM/KSDA DKI/2001',
+                'kode_klasifikasi' => 'KSA 03.02',
+                'indeks' => 'Rencana Kerja Tahunan CV. FALCON',
+                'jenis_series_arsip' => $series,
+                'tingkat_perkembangan' => 'Asli',
+                'kurun_waktu' => '2001',
+                'jumlah' => '1',
+                'satuan' => 'Jilid',
+                'kondisi' => 'Baik',
+                'box' => 'Box 203/Ruang Arsip BKSDA Jakarta',
+                'keterangan_nasib_akhir' => 'MUSNAH',
+            ])
+            ->unmountTableAction()
+            ->mountTableAction('edit', $record)
+            ->setTableActionData([
+                'no_urut' => '2',
+                'nomor_arsip' => 'UM/KSDA DKI/2002',
+                'kode_klasifikasi' => 'KSA 04.01',
+                'indeks' => 'Rencana Kerja Tahunan 2002',
+                'jenis_series_arsip' => 'Uraian series 2002',
+                'tingkat_perkembangan' => 'Copy',
+                'kurun_waktu' => '2002',
+                'jumlah' => '2',
+                'satuan' => 'Berkas',
+                'kondisi' => 'Baik',
+                'box' => 'Box 204',
+                'keterangan_nasib_akhir' => 'TETAP',
+            ])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('data_terpilah', [
+            'id' => $record->id,
+            'no_urut' => 2,
+            'nomor_arsip' => 'UM/KSDA DKI/2002',
+            'kode_klasifikasi' => 'KSA 04.01',
+            'indeks' => 'Rencana Kerja Tahunan 2002',
+            'jenis_series_arsip' => 'Uraian series 2002',
+            'tingkat_perkembangan' => 'Copy',
+            'kurun_waktu' => '2002',
+            'jumlah' => '2',
+            'satuan' => 'Berkas',
+            'kondisi' => 'Baik',
+            'box' => 'Box 204',
+            'keterangan_nasib_akhir' => 'TETAP',
+        ]);
     }
 
     public function test_data_terpilah_quick_tabs_and_advanced_filters_limit_visible_rows(): void

@@ -240,6 +240,49 @@ class UploadArchiveTest extends TestCase
         ]);
     }
 
+    public function test_v4_register_import_maps_merged_archive_number_and_archive_fields_to_their_columns(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        $user = User::factory()->create();
+        $file = $this->createV4ArchiveRegisterUpload('register-v4.xlsx');
+
+        Livewire::actingAs($user)
+            ->test(UploadArchive::class)
+            ->set('data.file', $file)
+            ->set('data.structured_data', true)
+            ->call('saveArchive')
+            ->assertHasNoErrors();
+
+        $archive = ArsipAsli::query()->sole();
+
+        (new ImportArchiveRegister($archive->id))->handle(
+            app(ArchiveRegisterSpreadsheetReader::class),
+            app(ArchiveRegisterImporter::class),
+        );
+
+        $this->assertSame('success', $archive->fresh()->scan_status);
+        $this->assertDatabaseHas('data_terpilah', [
+            'file_id' => $archive->id,
+            'no_urut' => 1,
+            'nomor_berkas' => '02111',
+            'nomor_arsip' => 'UM/KSDA DKI/2001',
+            'kode_klasifikasi' => 'KSA 03.02',
+            'indeks' => 'Rencana Kerja Tahunan CV. FALCON',
+            'jenis_series_arsip' => 'Rencana kerja tahunan untuk arsip contoh tahun 2001',
+            'uraian_informasi' => 'Rencana kerja tahunan untuk arsip contoh tahun 2001',
+            'tingkat_perkembangan' => 'Asli',
+            'kurun_waktu' => '2001',
+            'jumlah' => '1',
+            'satuan' => 'Jilid',
+            'kondisi' => 'Baik',
+            'box' => 'Box 203/Ruang Arsip BKSDA Jakarta',
+            'keterangan_nasib_akhir' => 'MUSNAH',
+            'sumber_ekstraksi' => 'Excel Import',
+        ]);
+        $this->assertDatabaseCount('data_terpilah', 1);
+    }
+
     public function test_queued_structured_import_marks_unsupported_registers_failed(): void
     {
         Storage::fake('local');
@@ -458,6 +501,55 @@ class UploadArchiveTest extends TestCase
 
             if (! \is_string($contents)) {
                 throw new \RuntimeException('Tidak dapat membaca register BKSDA hasil pengujian.');
+            }
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+
+        return UploadedFile::fake()->createWithContent($filename, $contents);
+    }
+
+    private function createV4ArchiveRegisterUpload(string $filename): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'parido-test-v4-register-');
+
+        if (! \is_string($path)) {
+            throw new \RuntimeException('Tidak dapat membuat file register v4 untuk pengujian.');
+        }
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Usul Musnah ');
+        $sheet->setCellValue('B3', 'NO URUT');
+        $sheet->setCellValue('C3', 'NOMOR ARSIP');
+        $sheet->mergeCells('C3:E3');
+        $sheet->setCellValue('F3', 'KODE KLASIFIKASI');
+        $sheet->setCellValue('G3', 'INDEX');
+        $sheet->setCellValue('H3', 'JENIS / SERIES ARSIP');
+        $sheet->setCellValue('I3', 'TK. PERKEMBANGAN');
+        $sheet->setCellValue('J3', 'KURUN WAKTU');
+        $sheet->setCellValue('K3', 'JUMLAH');
+        $sheet->mergeCells('K3:L3');
+        $sheet->setCellValue('M3', 'KONDISI');
+        $sheet->setCellValue('N3', 'BOX');
+        $sheet->setCellValue('O3', 'KETERANGAN NASIB AKHIR');
+        $sheet->fromArray([
+            [1, 2, null, null, 3, 4, 5, 6, 7, 8, null, 9, 10, 11],
+        ], null, 'B4');
+        $sheet->fromArray([
+            [1, '02111', null, 'UM/KSDA DKI/2001', 'KSA 03.02', 'Rencana Kerja Tahunan CV. FALCON', 'Rencana kerja tahunan untuk arsip contoh tahun 2001', 'Asli', '2001', '1', 'Jilid', 'Baik', 'Box 203/Ruang Arsip BKSDA Jakarta', 'MUSNAH'],
+        ], null, 'B5');
+
+        try {
+            (new Xlsx($spreadsheet))->save($path);
+            $contents = file_get_contents($path);
+
+            if (! \is_string($contents)) {
+                throw new \RuntimeException('Tidak dapat membaca register v4 hasil pengujian.');
             }
         } finally {
             $spreadsheet->disconnectWorksheets();

@@ -18,6 +18,7 @@ class BksdaSchemaMigrationTest extends TestCase
         $columns = Schema::getColumnListing('data_terpilah');
 
         foreach ([
+            'no_urut',
             'nomor_berkas',
             'tahun',
             'unit_kerja',
@@ -36,10 +37,17 @@ class BksdaSchemaMigrationTest extends TestCase
             'sumber_ekstraksi',
             'file_id',
             'nomor_arsip',
+            'kode_arsip',
             'indeks',
             'jenis_series_arsip',
             'uraian_informasi',
+            'tingkat_perkembangan',
+            'kurun_waktu',
+            'jumlah',
+            'satuan',
             'kondisi',
+            'box',
+            'keterangan_nasib_akhir',
         ] as $column) {
             $this->assertContains($column, $columns);
         }

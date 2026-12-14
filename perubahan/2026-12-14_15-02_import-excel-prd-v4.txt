@@ -1,0 +1,15 @@
+Waktu: 14-12-2026 15:02
+File yang diubah:
+- app/Services/Archives/ArchiveRegisterSpreadsheetReader.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-12-14_15-02_import-excel-prd-v4.txt
+
+Ringkasan Perubahan:
+- Menambahkan pengenalan alias header `TK. PERKEMBANGAN` untuk layout register v4.
+- Menandai record dari layout register v4 dengan sumber ekstraksi `Excel Import`.
+- Mengabaikan baris kedua yang hanya berisi nomor urut kolom (1-11), bukan record arsip.
+- Menambahkan test integrasi workbook dengan header `NOMOR ARSIP` gabungan B:E, nomor arsip di E, kode klasifikasi di F, indeks di G, dan jenis/series di H.
+- Test juga memeriksa pemetaan metadata lainnya, termasuk jumlah/satuan, kondisi, box, dan keterangan nasib akhir.
+
+Alasan:
+- Memastikan importer mengenali variasi header Excel yang didukung serta menyimpan nilai arsip pada field yang sesuai dengan worksheet acuan PRD v4.

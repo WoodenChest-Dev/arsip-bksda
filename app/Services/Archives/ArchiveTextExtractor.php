@@ -112,6 +112,8 @@ class ArchiveTextExtractor
                     'stdout',
                     '-l',
                     (string) config('services.archive_ocr.language', 'ind'),
+                    '--psm',
+                    '6',
                 ];
                 $tessdataDirectory = config('services.archive_ocr.tessdata_dir');
 
@@ -120,6 +122,8 @@ class ArchiveTextExtractor
                     $command[] = $tessdataDirectory;
                 }
 
+                $command[] = 'tsv';
+
                 $ocrResult = Process::timeout((int) config('services.archive_ocr.process_timeout', 120))
                     ->run($command);
 
@@ -127,7 +131,7 @@ class ArchiveTextExtractor
                     throw new \RuntimeException('Tesseract gagal membaca halaman PDF: '.trim($ocrResult->errorOutput()));
                 }
 
-                $pageText = trim($ocrResult->output());
+                $pageText = $this->formatTesseractOutput($ocrResult->output());
 
                 if ($pageText !== '') {
                     $recognizedPages[] = 'Halaman '.($index + 1)."\n".$pageText;
@@ -138,6 +142,102 @@ class ArchiveTextExtractor
         } finally {
             File::deleteDirectory($temporaryDirectory);
         }
+    }
+
+    private function formatTesseractOutput(string $output): string
+    {
+        $output = trim($output);
+
+        if ($output === '') {
+            return '';
+        }
+
+        $rows = preg_split('/\R/u', $output) ?: [];
+        $header = str_getcsv(array_shift($rows), "\t", '"', '\\');
+        $positions = array_flip($header);
+        $requiredColumns = ['level', 'page_num', 'left', 'top', 'width', 'height', 'text'];
+
+        foreach ($requiredColumns as $column) {
+            if (! isset($positions[$column])) {
+                return trim($output);
+            }
+        }
+
+        $wordsByPage = [];
+
+        foreach ($rows as $row) {
+            $cells = str_getcsv($row, "\t", '"', '\\');
+            $text = trim((string) ($cells[$positions['text']] ?? ''));
+
+            if ($text === '' || ($cells[$positions['level']] ?? null) !== '5') {
+                continue;
+            }
+
+            $wordsByPage[(int) ($cells[$positions['page_num']] ?? 0)][] = [
+                'left' => (int) ($cells[$positions['left']] ?? 0),
+                'top' => (int) ($cells[$positions['top']] ?? 0),
+                'width' => (int) ($cells[$positions['width']] ?? 0),
+                'height' => (int) ($cells[$positions['height']] ?? 0),
+                'text' => $text,
+            ];
+        }
+
+        if ($wordsByPage === []) {
+            return '';
+        }
+
+        $formattedLines = [];
+
+        ksort($wordsByPage);
+
+        foreach ($wordsByPage as $words) {
+            usort($words, static fn (array $first, array $second): int => [$first['top'], $first['left']] <=> [$second['top'], $second['left']]);
+            $visualLines = [];
+
+            foreach ($words as $word) {
+                $currentIndex = array_key_last($visualLines);
+                $currentLine = $currentIndex === null ? null : $visualLines[$currentIndex];
+                $rowTolerance = max(3, (int) round($word['height'] * 0.5));
+
+                if ($currentLine === null || abs($word['top'] - $currentLine['top']) > max($rowTolerance, $currentLine['tolerance'])) {
+                    $visualLines[] = [
+                        'top' => $word['top'],
+                        'tolerance' => $rowTolerance,
+                        'words' => [$word],
+                    ];
+
+                    continue;
+                }
+
+                $visualLines[$currentIndex]['tolerance'] = max($currentLine['tolerance'], $rowTolerance);
+                $visualLines[$currentIndex]['words'][] = $word;
+            }
+
+            foreach ($visualLines as $line) {
+                $lineWords = $line['words'];
+                usort($lineWords, static fn (array $first, array $second): int => $first['left'] <=> $second['left']);
+
+                $heights = array_column($lineWords, 'height');
+                sort($heights);
+                $medianHeight = $heights[intdiv(count($heights), 2)] ?? 1;
+                $columnGap = max(8, (int) round($medianHeight * 1.5));
+                $formattedLine = '';
+                $previousRight = null;
+
+                foreach ($lineWords as $word) {
+                    if ($previousRight !== null) {
+                        $formattedLine .= $columnGap < $word['left'] - $previousRight ? "\t" : ' ';
+                    }
+
+                    $formattedLine .= $word['text'];
+                    $previousRight = $word['left'] + $word['width'];
+                }
+
+                $formattedLines[] = $formattedLine;
+            }
+        }
+
+        return implode("\n", $formattedLines);
     }
 
     private function extractSpreadsheet(ArsipAsli $archive, string $path, string $extension): string

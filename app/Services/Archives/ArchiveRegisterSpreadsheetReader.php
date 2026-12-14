@@ -46,6 +46,7 @@ class ArchiveRegisterSpreadsheetReader
         'INDEX' => 'indeks',
         'JENIS / SERIES ARSIP' => 'jenis_series_arsip',
         'TK PERKEMBANGAN' => 'tingkat_perkembangan',
+        'TK. PERKEMBANGAN' => 'tingkat_perkembangan',
         'KURUN WAKTU' => 'kurun_waktu',
         'JUMLAH' => 'jumlah',
         'KONDISI' => 'kondisi',
@@ -285,6 +286,7 @@ class ArchiveRegisterSpreadsheetReader
             $nomorArsip = $record['nomor_arsip'];
 
             if (isset($columns['kode_klasifikasi'])) {
+                $record['nomor_berkas'] = $record['nomor_arsip'];
                 $nomorArsip = $this->cellValue($worksheet, $codeColumn - 1, $row);
             } elseif ($nomorArsip === null) {
                 $nomorArsip = $this->cellValue($worksheet, $nomorArsipColumn + 1, $row);
@@ -295,6 +297,11 @@ class ArchiveRegisterSpreadsheetReader
             $record['uraian_informasi'] = $record['jenis_series_arsip'];
             $record['isi_ringkas'] = $record['jenis_series_arsip'];
             $record['judul_arsip'] = $record['indeks'];
+            $record['sumber_ekstraksi'] = 'Excel Import';
+
+            if ($this->isColumnNumberingRow($record, $columns)) {
+                continue;
+            }
 
             if (! filled($record['no_urut']) && ! filled($record['nomor_arsip'])) {
                 continue;
@@ -323,6 +330,42 @@ class ArchiveRegisterSpreadsheetReader
         }
 
         return $records;
+    }
+
+    /**
+     * @param  array<string, bool|int|string|null>  $record
+     * @param  array<string, int>  $columns
+     */
+    private function isColumnNumberingRow(array $record, array $columns): bool
+    {
+        $columnNumbers = [
+            'no_urut' => 1,
+            'nomor_arsip' => 2,
+            'kode_klasifikasi' => 3,
+            'indeks' => 4,
+            'jenis_series_arsip' => 5,
+            'tingkat_perkembangan' => 6,
+            'kurun_waktu' => 7,
+            'jumlah' => 8,
+            'kondisi' => 9,
+            'box' => 10,
+            'keterangan_nasib_akhir' => 11,
+        ];
+        $matchedColumns = 0;
+
+        foreach ($columnNumbers as $field => $expectedNumber) {
+            if (! isset($columns[$field])) {
+                continue;
+            }
+
+            if ($this->integerValue(is_scalar($record[$field] ?? null) ? (string) $record[$field] : null) !== $expectedNumber) {
+                return false;
+            }
+
+            $matchedColumns++;
+        }
+
+        return $matchedColumns >= 6;
     }
 
     private function normalizeHeader(string $value): string

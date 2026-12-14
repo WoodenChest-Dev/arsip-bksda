@@ -51,111 +51,59 @@ class DataTerpilahResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('nomor_berkas')
-                    ->label('No. Berkas')
-                    ->state(fn (DataTerpilah $record): ?string => $record->nomor_berkas ?? $record->nomor_arsip)
-                    ->description(fn (DataTerpilah $record): ?string => $record->kode_klasifikasi ?? $record->kode_arsip)
-                    ->sortable()
-                    ->searchable(),
+                TextColumn::make('no_urut')
+                    ->label('NO URUT')
+                    ->numeric()
+                    ->alignCenter()
+                    ->sortable(),
                 TextColumn::make('nomor_arsip')
-                    ->label('Nomor Surat / Arsip')
+                    ->label('NOMOR ARSIP')
                     ->extraAttributes(['class' => 'font-mono'])
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('kode_klasifikasi')
+                    ->label('KODE KLASIFIKASI')
+                    ->state(fn (DataTerpilah $record): ?string => $record->kode_klasifikasi ?? $record->kode_arsip)
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
                 TextColumn::make('indeks')
-                    ->label('Indeks')
+                    ->label('INDEX')
                     ->state(fn (DataTerpilah $record): ?string => $record->indeks
                         ?? $record->judul_arsip)
-                    ->description(function (DataTerpilah $record): ?string {
-                        $value = $record->jenis_series_arsip
-                            ?? $record->uraian_informasi
-                            ?? $record->isi_ringkas;
-
-                        return $value === null ? null : mb_strimwidth($value, 0, 80, '...');
-                    })
-                    ->tooltip(fn (DataTerpilah $record): ?string => $record->jenis_series_arsip
-                        ?? $record->uraian_informasi
-                        ?? $record->isi_ringkas)
-                    ->searchable()
-                    ->wrap(),
-                TextColumn::make('tahun')
-                    ->label('Tahun')
-                    ->state(fn (DataTerpilah $record): ?string => $record->tahun === null ? $record->kurun_waktu : (string) $record->tahun)
-                    ->sortable()
-                    ->alignCenter(),
-                TextColumn::make('lokasi_simpan')
-                    ->label('Lokasi Simpan')
-                    ->state(fn (DataTerpilah $record): ?string => collect([
-                        filled($record->no_boks ?? $record->box) ? 'Box '.ltrim((string) ($record->no_boks ?? $record->box), 'Box ') : null,
-                        filled($record->tempat_simpan) ? $record->tempat_simpan : null,
-                    ])->filter()->implode(' / ') ?: null)
-                    ->limit(25)
-                    ->tooltip(fn (DataTerpilah $record): ?string => collect([
-                        filled($record->no_boks ?? $record->box) ? 'Box '.ltrim((string) ($record->no_boks ?? $record->box), 'Box ') : null,
-                        filled($record->tempat_simpan) ? $record->tempat_simpan : null,
-                    ])->filter()->implode(' / ') ?: null)
-                    ->wrap(),
-                TextColumn::make('status_arsip')
-                    ->label('Status')
-                    ->formatStateUsing(fn (?string $state): string => match ($state) {
-                        'aktif' => 'Aktif',
-                        'inaktif' => 'Inaktif',
-                        'usul_musnah' => 'Usul Musnah',
-                        default => 'Belum ditentukan',
-                    })
-                    ->badge()
-                    ->color(fn (?string $state): string => match ($state) {
-                        'aktif' => 'success',
-                        'inaktif' => 'warning',
-                        'usul_musnah' => 'danger',
-                        default => 'gray',
-                    }),
-                TextColumn::make('kode_klasifikasi')
-                    ->label('Kode Klasifikasi')
-                    ->state(fn (DataTerpilah $record): ?string => $record->kode_klasifikasi ?? $record->kode_arsip)
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->searchable()
-                    ->sortable()
-                    ->wrap(),
-                TextColumn::make('unit_kerja')
-                    ->label('Unit Pengolah')
-                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->description(fn (DataTerpilah $record): ?string => filled(self::seriesDescription($record))
+                        ? mb_strimwidth(self::seriesDescription($record), 0, 80, '...')
+                        : null)
+                    ->tooltip(fn (DataTerpilah $record): ?string => self::seriesDescription($record))
                     ->searchable()
                     ->wrap(),
                 TextColumn::make('tingkat_perkembangan')
-                    ->label('Tingkat Perkembangan')
-                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->label('TK PERKEMBANGAN')
                     ->searchable()
                     ->wrap(),
-                TextColumn::make('keadaan')
-                    ->label('Kondisi Fisik')
-                    ->state(fn (DataTerpilah $record): ?string => $record->keadaan ?? $record->kondisi)
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->searchable()
+                TextColumn::make('kurun_waktu')
+                    ->label('KURUN WAKTU')
+                    ->state(fn (DataTerpilah $record): ?string => $record->kurun_waktu
+                        ?? ($record->tahun === null ? null : (string) $record->tahun))
+                    ->sortable()
+                    ->alignCenter(),
+                TextColumn::make('jumlah')
+                    ->label('JUMLAH')
+                    ->state(fn (DataTerpilah $record): ?string => self::formatQuantity($record))
+                    ->alignCenter()
                     ->wrap(),
-                TextColumn::make('jumlah_fisik')
-                    ->label('Jumlah')
-                    ->state(fn (DataTerpilah $record): ?string => $record->jumlah_fisik
-                        ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')))
-                    ->toggleable(isToggledHiddenByDefault: true)
+                TextColumn::make('kondisi')
+                    ->label('KONDISI')
+                    ->state(fn (DataTerpilah $record): ?string => $record->kondisi ?? $record->keadaan)
                     ->wrap(),
-                TextColumn::make('kode_arsip')
-                    ->label('Kode Tambahan')
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->searchable()
-                    ->extraAttributes(['class' => 'font-mono']),
-                TextColumn::make('arsipAsli.file_name_original')
-                    ->label('File Sumber')
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->limit(30)
-                    ->tooltip(fn (DataTerpilah $record): ?string => $record->arsipAsli?->file_name_original)
-                    ->searchable()
+                TextColumn::make('box')
+                    ->label('BOX')
+                    ->state(fn (DataTerpilah $record): ?string => $record->box ?? $record->no_boks)
+                    ->tooltip(fn (DataTerpilah $record): ?string => $record->box ?? $record->no_boks)
                     ->wrap(),
-                TextColumn::make('uploader.name')
-                    ->label('Pengunggah')
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->searchable()
-                    ->sortable(),
+                TextColumn::make('keterangan_nasib_akhir')
+                    ->label('KETERANGAN NASIB AKHIR')
+                    ->wrap(),
             ])
             ->actions([
                 ViewAction::make()
@@ -165,42 +113,32 @@ class DataTerpilahResource extends Resource
                     ->slideOver()
                     ->modalHeading('Detail arsip')
                     ->mutateRecordDataUsing(fn (DataTerpilah $record): array => [
-                        'nomor_berkas' => $record->nomor_berkas ?? $record->nomor_arsip,
-                        'nomor_arsip' => $record->nomor_arsip ?? $record->nomor_berkas,
+                        'no_urut' => $record->no_urut,
+                        'nomor_arsip' => $record->nomor_arsip,
+                        'kode_klasifikasi' => $record->kode_klasifikasi ?? $record->kode_arsip,
                         'indeks' => $record->indeks ?? $record->judul_arsip,
-                        'uraian_informasi' => $record->jenis_series_arsip ?? $record->uraian_informasi ?? $record->isi_ringkas,
-                        'kode_klasifikasi' => $record->kode_klasifikasi,
-                        'tahun' => $record->tahun ?? $record->kurun_waktu,
-                        'lokasi_simpan' => collect([
-                            filled($record->no_boks ?? $record->box) ? 'Box '.ltrim((string) ($record->no_boks ?? $record->box), 'Box ') : null,
-                            filled($record->tempat_simpan) ? $record->tempat_simpan : null,
-                        ])->filter()->implode(' / ') ?: null,
-                        'status_arsip' => $record->status_arsip,
-                        'unit_kerja' => $record->unit_kerja,
+                        'jenis_series_arsip' => self::seriesDescription($record),
                         'tingkat_perkembangan' => $record->tingkat_perkembangan,
-                        'kondisi_fisik' => $record->keadaan ?? $record->kondisi,
-                        'jumlah' => $record->jumlah_fisik ?? trim(($record->jumlah ?? '').' '.($record->satuan ?? '')),
-                        'kode_arsip' => $record->kode_arsip,
-                        'source_file' => $record->arsipAsli?->file_name_original,
-                        'uploader.name' => $record->uploader?->name,
+                        'kurun_waktu' => $record->kurun_waktu
+                            ?? ($record->tahun === null ? null : (string) $record->tahun),
+                        'jumlah' => $record->jumlah ?? $record->jumlah_fisik,
+                        'satuan' => $record->satuan,
+                        'kondisi' => $record->kondisi ?? $record->keadaan,
+                        'box' => $record->box ?? $record->no_boks,
                         'keterangan_nasib_akhir' => $record->keterangan_nasib_akhir,
                     ])
                     ->form([
-                        TextInput::make('nomor_berkas')->label('No. Berkas')->disabled(),
-                        TextInput::make('nomor_arsip')->label('Nomor Surat / Arsip')->disabled(),
-                        Textarea::make('indeks')->label('Indeks')->disabled()->columnSpanFull(),
-                        Textarea::make('uraian_informasi')->label('Jenis / Series Arsip')->disabled()->columnSpanFull(),
+                        TextInput::make('no_urut')->label('No Urut')->disabled(),
+                        TextInput::make('nomor_arsip')->label('Nomor Arsip')->disabled(),
                         TextInput::make('kode_klasifikasi')->label('Kode Klasifikasi')->disabled(),
-                        TextInput::make('tahun')->label('Tahun')->disabled(),
-                        TextInput::make('lokasi_simpan')->label('Lokasi Simpan')->disabled(),
-                        TextInput::make('status_arsip')->label('Status')->disabled(),
-                        TextInput::make('unit_kerja')->label('Unit Pengolah')->disabled(),
+                        Textarea::make('indeks')->label('Index')->disabled()->columnSpanFull(),
+                        Textarea::make('jenis_series_arsip')->label('Jenis / Series Arsip')->disabled()->columnSpanFull(),
                         TextInput::make('tingkat_perkembangan')->label('Tingkat Perkembangan')->disabled(),
-                        TextInput::make('kondisi_fisik')->label('Kondisi Fisik')->disabled(),
+                        TextInput::make('kurun_waktu')->label('Kurun Waktu')->disabled(),
                         TextInput::make('jumlah')->label('Jumlah')->disabled(),
-                        TextInput::make('kode_arsip')->label('Kode Tambahan')->disabled(),
-                        TextInput::make('source_file')->label('File Sumber')->disabled(),
-                        TextInput::make('uploader.name')->label('Pengunggah')->disabled(),
+                        TextInput::make('satuan')->label('Satuan')->disabled(),
+                        TextInput::make('kondisi')->label('Kondisi')->disabled(),
+                        Textarea::make('box')->label('Box')->disabled()->columnSpanFull(),
                         Textarea::make('keterangan_nasib_akhir')->label('Keterangan Nasib Akhir')->disabled()->columnSpanFull(),
                     ]),
                 EditAction::make()
@@ -208,21 +146,18 @@ class DataTerpilahResource extends Resource
                     ->icon('heroicon-o-pencil-square')
                     ->iconButton()
                     ->form([
-                        TextInput::make('nomor_berkas')->label('Nomor berkas'),
-                        TextInput::make('nomor_arsip')->label('Nomor surat / arsip'),
+                        TextInput::make('no_urut')->numeric()->integer()->label('No Urut'),
+                        TextInput::make('nomor_arsip')->label('Nomor Arsip'),
                         TextInput::make('kode_klasifikasi')->label('Kode klasifikasi'),
                         Textarea::make('indeks')->label('Indeks')->rows(2),
                         Textarea::make('jenis_series_arsip')->label('Jenis / series arsip')->rows(3),
-                        TextInput::make('tahun')->numeric()->integer()->label('Tahun'),
-                        TextInput::make('no_boks')->label('Nomor boks'),
-                        TextInput::make('tempat_simpan')->label('Lokasi simpan'),
-                        Select::make('status_arsip')
-                            ->label('Status')
-                            ->options([
-                                'aktif' => 'Aktif',
-                                'inaktif' => 'Inaktif',
-                                'usul_musnah' => 'Usul Musnah',
-                            ]),
+                        TextInput::make('tingkat_perkembangan')->label('Tingkat Perkembangan'),
+                        TextInput::make('kurun_waktu')->label('Kurun Waktu'),
+                        TextInput::make('jumlah')->label('Jumlah'),
+                        TextInput::make('satuan')->label('Satuan'),
+                        TextInput::make('kondisi')->label('Kondisi'),
+                        Textarea::make('box')->label('Box')->rows(2),
+                        Textarea::make('keterangan_nasib_akhir')->label('Keterangan Nasib Akhir')->rows(2),
                     ]),
                 DeleteAction::make()
                     ->label('Hapus')
@@ -235,8 +170,8 @@ class DataTerpilahResource extends Resource
                     ->form([
                         TextInput::make('nomor_arsip')
                             ->label('Nomor arsip'),
-                        TextInput::make('kode_arsip')
-                            ->label('Kode arsip'),
+                        TextInput::make('kode_klasifikasi')
+                            ->label('Kode klasifikasi'),
                         TextInput::make('jenis_series_arsip')
                             ->label('Jenis / series arsip'),
                         TextInput::make('box')
@@ -244,9 +179,18 @@ class DataTerpilahResource extends Resource
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query
                         ->when($data['nomor_arsip'] ?? null, fn (Builder $query, string $value): Builder => $query->where('nomor_arsip', 'like', '%'.$value.'%'))
-                        ->when($data['kode_arsip'] ?? null, fn (Builder $query, string $value): Builder => $query->where('kode_arsip', 'like', '%'.$value.'%'))
-                        ->when($data['jenis_series_arsip'] ?? null, fn (Builder $query, string $value): Builder => $query->where('jenis_series_arsip', 'like', '%'.$value.'%'))
-                        ->when($data['box'] ?? null, fn (Builder $query, string $value): Builder => $query->where('box', 'like', '%'.$value.'%'))),
+                        ->when($data['kode_klasifikasi'] ?? null, fn (Builder $query, string $value): Builder => $query
+                            ->where(fn (Builder $query): Builder => $query
+                                ->where('kode_klasifikasi', 'like', '%'.$value.'%')
+                                ->orWhere('kode_arsip', 'like', '%'.$value.'%')))
+                        ->when($data['jenis_series_arsip'] ?? null, fn (Builder $query, string $value): Builder => $query
+                            ->where(fn (Builder $query): Builder => $query
+                                ->where('jenis_series_arsip', 'like', '%'.$value.'%')
+                                ->orWhere('uraian_informasi', 'like', '%'.$value.'%')))
+                        ->when($data['box'] ?? null, fn (Builder $query, string $value): Builder => $query
+                            ->where(fn (Builder $query): Builder => $query
+                                ->where('box', 'like', '%'.$value.'%')
+                                ->orWhere('no_boks', 'like', '%'.$value.'%')))),
                 SelectFilter::make('tahun')
                     ->label('Tahun')
                     ->options(fn (): array => DataTerpilah::query()
@@ -442,5 +386,24 @@ class DataTerpilahResource extends Resource
         return [
             'index' => Pages\ListDataTerpilahs::route('/'),
         ];
+    }
+
+    private static function seriesDescription(DataTerpilah $record): ?string
+    {
+        return $record->jenis_series_arsip ?? $record->uraian_informasi;
+    }
+
+    private static function formatQuantity(DataTerpilah $record): ?string
+    {
+        $quantity = $record->jumlah ?? $record->jumlah_fisik;
+        $unit = $record->satuan;
+
+        if (! filled($quantity) || ! filled($unit)) {
+            return filled($quantity) ? $quantity : null;
+        }
+
+        return str_ends_with(mb_strtolower(trim($quantity)), mb_strtolower(trim($unit)))
+            ? $quantity
+            : trim($quantity.' '.$unit);
     }
 }

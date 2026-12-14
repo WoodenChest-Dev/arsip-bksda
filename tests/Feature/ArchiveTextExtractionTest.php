@@ -71,7 +71,46 @@ class ArchiveTextExtractionTest extends TestCase
         Process::assertRan(fn ($process): bool => str_contains($process->command[0], 'pdftoppm'));
         Process::assertRan(fn ($process): bool => str_contains($process->command[0], 'tesseract')
             && \in_array('ind', $process->command, true)
+            && \in_array('--psm', $process->command, true)
+            && \in_array('6', $process->command, true)
+            && \in_array('tsv', $process->command, true)
             && \in_array('C:\\data\\tessdata', $process->command, true));
+    }
+
+    public function test_ocr_keeps_table_columns_and_page_order_from_tesseract_tsv(): void
+    {
+        Storage::fake('local');
+        config(['services.archive_ocr.minimum_text_chars' => 1000]);
+        Process::fake(function ($process) {
+            if (str_contains($process->command[0], 'pdftoppm')) {
+                file_put_contents($process->command[5].'-1.png', 'fake image');
+                file_put_contents($process->command[5].'-2.png', 'fake image');
+
+                return Process::result();
+            }
+
+            $page = str_contains($process->command[1], 'page-1.png') ? '1' : '2';
+            $top = $page === '1' ? '10' : '30';
+
+            return Process::result(implode("\n", [
+                "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+                "5\t{$page}\t1\t1\t1\t1\t10\t{$top}\t10\t20\t95\t{$page}",
+                "5\t{$page}\t2\t1\t1\t1\t100\t{$top}\t130\t20\t95\tUM/KSDA DKI/2001",
+                "5\t{$page}\t3\t1\t1\t1\t300\t{$top}\t80\t20\t95\tKSA 03.02",
+                "5\t{$page}\t4\t1\t1\t1\t450\t{$top}\t50\t20\t95\tINDEX",
+                "5\t{$page}\t5\t1\t1\t1\t600\t{$top}\t100\t20\t95\tSERIES",
+            ]));
+        });
+
+        $path = 'arsip/tabel.pdf';
+        Storage::disk('local')->put($path, $this->minimalPdf(''));
+        $archive = $this->createArchive('tabel.pdf', $path, 'application/pdf');
+
+        $text = app(ArchiveTextExtractor::class)->extract($archive);
+
+        $this->assertStringContainsString("1\tUM/KSDA DKI/2001\tKSA 03.02\tINDEX\tSERIES", $text);
+        $this->assertStringContainsString("2\tUM/KSDA DKI/2001\tKSA 03.02\tINDEX\tSERIES", $text);
+        $this->assertLessThan(strpos($text, 'Halaman 2'), strpos($text, 'Halaman 1'));
     }
 
     public function test_it_reports_pdfs_without_extractable_text_instead_of_silently_succeeding(): void

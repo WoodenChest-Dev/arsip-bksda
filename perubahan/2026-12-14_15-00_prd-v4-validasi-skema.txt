@@ -1,0 +1,10 @@
+Waktu: 14-12-2026 15:00
+File yang diubah:
+- tests/Feature/BksdaSchemaMigrationTest.php
+
+Ringkasan Perubahan:
+- Menambahkan pemeriksaan kolom wajib format arsip PRD v4 ke test skema yang sudah ada.
+- Tidak menambahkan migration karena kolom nomor arsip, kode klasifikasi, indeks, jenis/series arsip, uraian informasi, serta metadata tabel v4 sudah tersedia dan migration-nya tercatat berjalan pada database aktif.
+
+Alasan:
+- Menjaga kontrak skema v4 agar perubahan berikutnya tidak menghilangkan kolom yang dibutuhkan Importer, OCR, tampilan, dan ekspor.

@@ -1,0 +1,14 @@
+Waktu: 14-12-2026 15:05
+File yang diubah:
+- app/Services/Archives/ArchiveTextExtractor.php
+- tests/Feature/ArchiveTextExtractionTest.php
+- perubahan/2026-12-14_15-05_ocr-tabel-tsv-prd-v4.txt
+
+Ringkasan Perubahan:
+- Tesseract dijalankan pada mode layout blok seragam (`--psm 6`) dan menghasilkan TSV.
+- TSV dibaca berdasarkan koordinat kata, disusun kembali menjadi baris teks, dan jarak lebar antarkolom dipertahankan sebagai tab.
+- Urutan halaman Poppler tetap dipertahankan; output OCR teks biasa tetap didukung sebagai fallback.
+- Test mencakup pemisahan kolom, urutan halaman, parameter Tesseract, dan kompatibilitas OCR sebelumnya.
+
+Alasan:
+- Menjaga struktur baris dan pemisahan kolom pada OCR PDF agar proses review/ekstraksi berikutnya dapat memetakan tabel arsip sesuai PRD v4.

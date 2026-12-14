@@ -1,0 +1,15 @@
+Waktu: 14-12-2026 15:12
+File yang diubah:
+- app/Filament/Resources/DataTerpilahResource.php
+- tests/Feature/ArchiveManagementResourceTest.php
+- perubahan/2026-12-14_15-12_tabel-data-terpilah-prd-v4.txt
+
+Ringkasan Perubahan:
+- Menyelaraskan kolom tabel Data Terpilah dengan field daftar arsip v4.
+- Menampilkan `indeks` sebagai teks utama dan uraian jenis/series sebagai deskripsi maksimum 80 karakter dengan tooltip isi penuh.
+- Menampilkan kode klasifikasi, jumlah beserta satuan, kondisi, box, dan keterangan nasib akhir dari field v4 dengan fallback data lama yang relevan.
+- Menyelaraskan data modal View dan field Edit dengan mapping v4; pencarian tetap mendukung alias data lama.
+- Menambahkan test untuk state tabel, deskripsi/tooltip, modal View, dan penyimpanan modal Edit.
+
+Alasan:
+- Membuat tabel dan modal Data Terpilah menyajikan nilai dari kolom sumber yang benar sesuai worksheet referensi PRD v4.
