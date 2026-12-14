@@ -6,13 +6,14 @@ use App\Filament\Pages\UploadArchive;
 use App\Jobs\ExtractArchiveText;
 use App\Jobs\ImportArchiveRegister;
 use App\Models\ArsipAsli;
+use App\Models\User;
 use App\Services\Archives\ArchiveRegisterImporter;
 use App\Services\Archives\ArchiveRegisterSpreadsheetReader;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -43,7 +44,8 @@ class UploadArchiveTest extends TestCase
             ->assertSee('Panduan penggunaan')
             ->assertSee('acceptedFileTypes: null')
             ->assertDontSee('accept=".pdf,.xls,.xlsx"', false)
-            ->assertSee('sm:flex-row', false);
+            ->assertSee('sm:flex-row', false)
+            ->assertSee(Vite::asset('resources/css/app.css'), false);
     }
 
     public function test_unstructured_pdf_is_saved_privately_and_queued_for_local_extraction(): void

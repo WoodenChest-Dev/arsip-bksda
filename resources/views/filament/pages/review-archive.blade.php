@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <div class="mb-6 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
         <p class="text-sm text-gray-500 dark:text-gray-400">Berkas arsip</p>
-        <p class="font-semibold text-gray-950 dark:text-white">{{ $fileName }}</p>
+        <p class="break-all font-semibold text-gray-950 dark:text-white">{{ $fileName }}</p>
     </div>
 
     @if ($alreadySubmitted)

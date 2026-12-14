@@ -1,0 +1,19 @@
+Waktu: 14-12-2026 10:30 WIB
+File yang diubah:
+- app/Providers/AppServiceProvider.php
+- resources/views/filament/pages/review-archive.blade.php
+- tests/Feature/UploadArchiveTest.php
+- perubahan/2026-12-14_10-30_fix-responsif-filament.txt
+
+Ringkasan Perubahan:
+- Mendaftarkan stylesheet Vite aplikasi ke asset Filament agar utility Tailwind untuk layout responsif benar-benar dimuat tanpa mengganti stylesheet bawaan Filament v3.
+- Memastikan nama berkas panjang pada halaman review dapat membungkus baris di layar sempit.
+- Menambahkan regresi tes bahwa stylesheet responsif tersedia pada halaman unggah.
+
+Alasan:
+Pemeriksaan browser menemukan utility custom belum dimuat di panel: split-screen tetap satu kolom dan tinggi pratinjau PDF kembali ke ukuran default. Nama berkas panjang juga meluber dari area informasinya.
+
+Validasi:
+- 101 tes / 512 assertions lulus.
+- Laravel Pint lulus dan `npm run build` berhasil.
+- Pemeriksaan browser pada tampilan HP, tablet, dan desktop: tidak ada overflow horizontal; split-screen dua kolom aktif di desktop; nama berkas panjang terbungkus.
